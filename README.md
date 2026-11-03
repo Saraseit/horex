@@ -186,6 +186,14 @@ variantes de supervisor de Semana, Empleados y Tarifas (34 en total). Se regener
   "Seleccionar todos" marca sólo lo visible y cambiar un filtro limpia la selección (nada oculto se borra ni
   se imprime). Clic en el nombre de la columna también ordena. Por período lista a todos los empleados.
   Editar y Eliminar son botones de ícono (✎, ✕) para que la tabla quepa a 1366 px.
+- **Exportación para el ERP** (3 nov 2026, formato "ERP (contabilidad)" en Exportar; `src/logica/exportarErp.js`):
+  columnas FECHA_M (día de la descarga), CONCEPTO (siempre EFECTIVO), CARGO, CLIENTE O GASTO EN, REF, ID_EVENTO
+  (contrato; 0 si no hay) y PROPIETARIO (primer nombre de quien descarga). Por semana: una fila de horas extra
+  (cuenta 100 - A11.1) con el total, una fila por empleado y contrato con sus almuerzos y una fila con desayunos
+  y cenas (cuenta 100 - A11.2). La REF lleva el periodo ("DEL 19 AL 25 OCTUBRE 2026 PERIODO 43"), el nombre
+  completo en mayúsculas sin acentos y, en los almuerzos, la actividad del registro si la hay.
+- **Actividad por registro** (migración 0009): texto opcional de hasta 60 caracteres junto al contrato en
+  Registrar HE (p. ej. "montaje y desmontaje"); se ve al pasar el mouse sobre el contrato y va en la exportación.
 - **Nombre visible: ProHorex** (29 oct 2026), como la familia de herramientas del usuario: logo, inicio de sesión,
   título de la pestaña, avisos, archivos exportados (`ProHorex_Sem…`) y contraseñas generadas (`ProHorex-…`).
   Lo interno (repositorio, servicios de Railway, base, cookie) sigue como `horex`.

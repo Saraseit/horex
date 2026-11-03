@@ -214,6 +214,13 @@ describe.skipIf(!URL_API || !CONTRASENA)('API de sesión (rama desarrollo)', () 
       expect((await json(supervisor, 'PATCH', `/registros/${r.id}`, cambios)).datos.contrato).toBe('17106');
       expect((await json(supervisor, 'PATCH', `/registros/${r.id}`, { ...cambios, contrato: '' })).datos.contrato).toBe('0');
       expect((await json(capturista, 'POST', '/registros', { ...base, contrato: '1'.repeat(21) })).estado).toBe(400);
+      // Actividad: opcional; se captura, se conserva si no se manda y se borra con texto vacío.
+      const { datos: conAct } = await json(capturista, 'POST', '/registros', { ...base, almuerzo: true, actividad: '  Montaje   y desmontaje ' });
+      expect(conAct.actividad).toBe('Montaje y desmontaje');
+      expect((await json(supervisor, 'PATCH', `/registros/${conAct.id}`, cambios)).datos.actividad).toBe('Montaje y desmontaje');
+      expect((await json(supervisor, 'PATCH', `/registros/${conAct.id}`, { ...cambios, actividad: '' })).datos.actividad).toBeNull();
+      expect((await json(capturista, 'POST', '/registros', { ...base, actividad: 'x'.repeat(61) })).estado).toBe(400);
+      await json(supervisor, 'POST', '/registros/eliminar', { ids: [conAct.id] });
       await json(supervisor, 'POST', '/registros/eliminar', { ids: [sin.id, r.id] });
     });
 

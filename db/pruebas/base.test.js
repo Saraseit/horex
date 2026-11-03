@@ -172,6 +172,17 @@ describe.skipIf(!URL_API || !URL_DUENO)('base de datos (rama desarrollo, como ho
       const { rows: [v] } = await c.query('select contrato from v_registros where id = $1', [r.id]);
       expect(v.contrato).toBe('17144');
     }));
+
+    it('actividad: opcional (null), hasta 60 caracteres y la corrige el supervisor', () => como(usuario.supervisor, async (c) => {
+      const { filas: [r] } = await insertar(c, { empleado_id: empleado.fijo, fecha: FECHAS.LUNES, tipo_clave: 'NORMAL_LOCAL', horas: 1 });
+      expect(r.actividad).toBeNull();
+      const sql = 'update registros_horas set actividad = $2 where id = $1 returning actividad';
+      expect((await intentar(c, sql, [r.id, 'Montaje y desmontaje'])).filas[0].actividad).toBe('Montaje y desmontaje');
+      expect((await intentar(c, sql, [r.id, ' '])).error).toBeDefined();
+      expect((await intentar(c, sql, [r.id, 'x'.repeat(61)])).error).toBeDefined();
+      const { rows: [v] } = await c.query('select actividad from v_registros where id = $1', [r.id]);
+      expect(v.actividad).toBe('Montaje y desmontaje');
+    }));
   });
 
   describe('usuario de consulta (RH, Finanzas)', () => {

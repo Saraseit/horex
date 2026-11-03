@@ -105,6 +105,7 @@ export const almacen = {
       almuerzo: !!datos.almuerzo,
       cena: !!datos.cena,
       contrato: String(datos.contrato ?? '').trim() || '0',
+      actividad: String(datos.actividad ?? '').trim() || null,
       monto_desayuno: estado.parametros.monto_desayuno,
       monto_almuerzo: estado.parametros.monto_almuerzo,
       monto_cena: montoComida('cena', estado.parametros, empleado),
@@ -153,6 +154,7 @@ export const almacen = {
       almuerzo: !!datos.almuerzo,
       cena: !!datos.cena,
       contrato: datos.contrato === undefined ? r.contrato : String(datos.contrato).trim() || '0',
+      actividad: datos.actividad === undefined ? r.actividad : String(datos.actividad).trim() || null,
       editado_at: new Date().toISOString(),
     });
     estado.registros[estado.registros.indexOf(r)] = editado;

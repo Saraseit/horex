@@ -6,17 +6,19 @@ import EncabezadoVista from '../componentes/EncabezadoVista.jsx';
 import Segmentado from '../componentes/Segmentado.jsx';
 import { useToast } from '../componentes/useToast.js';
 import { useEmpleados, useRegistrosRango, useSemanasConDatos, useTipos } from '../datos/consultas.js';
-import { FORMATOS_EXPORTACION, aCSV, aTSV, aXLSX, datosExport, nombreArchivo } from '../logica/exportar.js';
+import { FORMATOS_EXPORTACION, aCSV, aTSV, aXLSX, datosExport, nombreArchivo, textoCelda } from '../logica/exportar.js';
 import {
-  claveSemana, compararSemanas, etiquetaSemana, fechasDeSemanas, leerClaveSemana, semanaCaptura, semanasParaElegir,
+  claveSemana, compararSemanas, etiquetaSemana, fechasDeSemanas, hoy, leerClaveSemana, semanaCaptura, semanasParaElegir,
 } from '../logica/fechas.js';
 import { fmtMoneda, plural } from '../logica/formato.js';
+import { useSesion } from '../sesion/contexto.js';
 
 const FILAS_VISTA_PREVIA = 40;
 const CLAVE_VALIDA = /^\d{4}-\d{1,2}$/;
 
 export default function Exportar() {
   const toast = useToast();
+  const { usuario } = useSesion();
   const [busqueda, setBusqueda] = useSearchParams();
   const [respaldoCopia, setRespaldoCopia] = useState(null);
   const [generando, setGenerando] = useState(false);
@@ -35,7 +37,10 @@ export default function Exportar() {
   if (consultas.some((q) => q.isPending)) return <Cargando error={consultas.find((q) => q.error)?.error} />;
 
   const opciones = semanasParaElegir(semanasQ.data, actual, desde, hasta);
-  const d = datosExport({ registros: registrosQ.data, empleados: empleadosQ.data, tipos: tiposQ.data, formato });
+  // ERP: fecha de la descarga y quien descarga como propietario.
+  const d = datosExport({
+    registros: registrosQ.data, empleados: empleadosQ.data, tipos: tiposQ.data, formato, fecha: hoy(), propietario: usuario?.nombre,
+  });
   const vistaPrevia = d.filas.slice(0, FILAS_VISTA_PREVIA);
   const archivo = (extension) => nombreArchivo({ desde, hasta, formato, extension });
 
@@ -75,9 +80,13 @@ export default function Exportar() {
     }
   }
 
-  const celda = (v, i) => (d.numericas.includes(i)
-    ? <td key={i} className="num">{d.moneda.includes(i) ? fmtMoneda(v) : v}</td>
-    : <td key={i}>{v}</td>);
+  const celda = (v, i) => {
+    if (!d.numericas.includes(i)) return <td key={i}>{textoCelda(d, v, i)}</td>;
+    let texto = v;
+    if (d.moneda.includes(i)) texto = fmtMoneda(v);
+    else if (d.miles?.includes(i) && typeof v === 'number') texto = v.toLocaleString('es-MX');
+    return <td key={i} className="num">{texto}</td>;
+  };
   const semanasTexto = `Semanas ${desde.semana}${claveSemana(hasta) !== claveSemana(desde) ? `–${hasta.semana}` : ''}`;
 
   return (

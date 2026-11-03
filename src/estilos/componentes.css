@@ -221,7 +221,7 @@ th.sun,td.sun{background:color-mix(in srgb,var(--accent-light) 55%,transparent)}
 .tbl th .th-orden:focus-visible{outline:2px solid var(--brand-2);outline-offset:2px;border-radius:3px}
 .tbl th .th-flecha{margin-left:4px;font-size:8px;color:var(--brand-2)}
 /* Barra de filtros de los reportes. */
-.contrato-ayuda{align-self:end;font-size:12px;padding-bottom:10px}
+.etiqueta-ayuda{font-weight:400;text-transform:none;letter-spacing:normal;margin-left:4px}
 .filtros{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
 .filtros .input.sm{min-width:200px}
 .filtros-cuenta{font-size:12px}

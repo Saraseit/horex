@@ -119,7 +119,8 @@ export default function ReporteEmpleado() {
       encabezado: 'Contrato',
       claseCelda: 'mono',
       orden: (r) => r.contrato,
-      celda: (r) => (r.contrato === '0' ? <span className="faint">0</span> : r.contrato),
+      // La actividad, si la hay, se ve al pasar el mouse.
+      celda: (r) => <span title={r.actividad ?? undefined}>{r.contrato === '0' ? <span className="faint">0</span> : r.contrato}</span>,
     },
     { id: 'horas', encabezado: 'Horas', tipo: 'num', orden: (r) => r.horas, texto: (r) => String(r.horas || '—'), celda: (r) => r.horas || '—' },
     { id: 'tarifa', encabezado: 'Tarifa', tipo: 'num', orden: (r) => r.tarifa_aplicada, texto: (r) => (r.tarifa_aplicada ? fmtTarifa(r.tarifa_aplicada) : '—'), celda: (r) => (r.tarifa_aplicada ? fmtTarifa(r.tarifa_aplicada) : '—') },

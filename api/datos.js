@@ -26,6 +26,13 @@ const contrato = (v) => {
   if (limpio.length > 20) throw new ErrorHttp(400, 'El contrato no puede pasar de 20 caracteres.');
   return limpio;
 };
+/** Actividad opcional (p. ej. "montaje y desmontaje"), hasta 60 caracteres; vacía = null. undefined = no se mandó. */
+const actividad = (v) => {
+  if (v === undefined) return undefined;
+  const limpio = String(v ?? '').trim().replace(/\s+/g, ' ');
+  if (limpio.length > 60) throw new ErrorHttp(400, 'La actividad no puede pasar de 60 caracteres.');
+  return limpio || null;
+};
 const exigirSupervisor = (req) => {
   if (req.usuario.rol !== 'SUPERVISOR') throw new ErrorHttp(403, 'Solo el supervisor puede hacer esto.');
 };
@@ -156,7 +163,7 @@ export function rutasDatos(bd) {
     res.json(fila);
   }));
 
-  // Edición (sólo supervisor): fecha, tipo, horas, comidas, contrato y tarifa manual. El empleado no cambia.
+  // Edición (sólo supervisor): fecha, tipo, horas, comidas, contrato, actividad y tarifa manual. El empleado no cambia.
   r.patch('/registros/:id', envolver(async (req, res) => {
     exigirSupervisor(req);
     const id = entero(req.params.id, 'Registro');
@@ -168,10 +175,12 @@ export function rutasDatos(bd) {
     const fila = await como(req, async (c) => {
       const { rowCount } = await c.query(
         `update registros_horas set fecha = $2, tipo_clave = $3, horas = $4, tarifa_aplicada = $5, tarifa_manual = $6,
-           nota = $7, desayuno = $8, almuerzo = $9, cena = $10, contrato = coalesce($11, contrato)
+           nota = $7, desayuno = $8, almuerzo = $9, cena = $10, contrato = coalesce($11, contrato),
+           actividad = case when $12 then $13 else actividad end
          where id = $1 and eliminado_at is null`,
         [id, d.fecha, d.tipo_clave || null, d.tipo_clave ? horas : 0, manual ? monto(d.tarifa_aplicada, 'Tarifa') : 0, manual,
-          manual ? String(d.nota ?? '').trim() : null, !!d.desayuno, !!d.almuerzo, !!d.cena, contrato(d.contrato) ?? null],
+          manual ? String(d.nota ?? '').trim() : null, !!d.desayuno, !!d.almuerzo, !!d.cena, contrato(d.contrato) ?? null,
+          d.actividad !== undefined, actividad(d.actividad) ?? null],
       );
       if (!rowCount) throw new ErrorHttp(404, 'El registro no existe o fue eliminado.');
       return (await c.query('select * from v_registros where id = $1', [id])).rows[0];
@@ -189,11 +198,11 @@ export function rutasDatos(bd) {
     if (manual) exigirSupervisor(req);
     const fila = await como(req, async (c) => {
       const { rows: [{ id }] } = await c.query(
-        `insert into registros_horas (empleado_id, fecha, tipo_clave, horas, tarifa_aplicada, tarifa_manual, nota, desayuno, almuerzo, cena, contrato)
-         values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11) returning id`,
+        `insert into registros_horas (empleado_id, fecha, tipo_clave, horas, tarifa_aplicada, tarifa_manual, nota, desayuno, almuerzo, cena, contrato, actividad)
+         values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12) returning id`,
         [entero(d.empleado_id, 'Empleado'), d.fecha, d.tipo_clave || null, horas,
           manual ? monto(d.tarifa_aplicada, 'Tarifa') : 0, manual, manual ? String(d.nota ?? '').trim() : null,
-          !!d.desayuno, !!d.almuerzo, !!d.cena, contrato(d.contrato) ?? '0'],
+          !!d.desayuno, !!d.almuerzo, !!d.cena, contrato(d.contrato) ?? '0', actividad(d.actividad) ?? null],
       );
       return (await c.query('select * from v_registros where id = $1', [id])).rows[0];
     });

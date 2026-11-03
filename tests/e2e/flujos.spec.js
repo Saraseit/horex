@@ -577,3 +577,43 @@ test.describe('Contrato', () => {
     await expect(page.locator('#contrato')).toHaveValue('16619');
   });
 });
+
+test.describe('Exportación para el ERP', () => {
+  test('formato ERP: horas y desayunos y cenas en una fila, almuerzos por contrato; descarga .xlsx y .csv', async ({ page }) => {
+    await page.goto('/exportar?desde=2026-41&hasta=2026-41');
+    await page.getByRole('button', { name: 'ERP (contabilidad)' }).click();
+    await expect(page).toHaveURL(/formato=erp/);
+    const filas = page.locator('.card').filter({ hasText: 'Vista previa' }).locator('tbody tr');
+    await expect(filas.first()).toContainText('13-oct-26');
+    await expect(filas.first()).toContainText('EFECTIVO');
+    await expect(filas.first()).toContainText('100 - A11.1 - HORAS EXTRA PERSONAL EN SERVICIO');
+    await expect(filas.first()).toContainText('MID - ND - HORAS EXTRAS PERSONAL FIJA Y EVENTUALES DEL 5 AL 11 OCTUBRE 2026 PERIODO 41');
+    await expect(filas.first()).toContainText('MIRIAN');
+    await expect(filas.last()).toContainText('MID - ND - DESAYUNOS Y CENAS PERSONAL FIJA Y EVENTUAL DEL 5 AL 11 OCTUBRE 2026 PERIODO 41');
+    await expect(filas.filter({ hasText: 'ALMUERZO MIGUEL ARMANDO CORTES' })).toHaveCount(1);
+    const [xlsx] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'Descargar .xlsx' }).click()]);
+    expect(xlsx.suggestedFilename()).toBe('ProHorex_Sem41_erp.xlsx');
+    const [csv] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'Descargar .csv' }).click()]);
+    const texto = (await import('node:fs')).readFileSync(await csv.path(), 'utf8');
+    expect(texto.split('\r\n')[0]).toBe('\ufeffFECHA_M,CONCEPTO,CARGO,CLIENTE O GASTO EN,REF,ID_EVENTO,PROPIETARIO');
+  });
+
+  test('la actividad se captura en Registrar HE y va al final de la referencia del almuerzo', async ({ page }) => {
+    await page.goto('/registrar');
+    await page.locator('#fecha').fill('2026-10-08');
+    await page.locator('#emp-search').fill('chan itza');
+    await page.keyboard.press('Enter');
+    await page.locator('.alimento-toggle', { hasText: 'Almuerzo' }).click();
+    await page.locator('#contrato').fill('17106');
+    await page.locator('#actividad').fill('Montaje y desmontaje');
+    await expect(page.locator('.resumen-row', { hasText: 'Contrato' })).toContainText('17106 · Montaje y desmontaje');
+    await page.getByRole('button', { name: 'Guardar registro' }).click();
+    await expect(page.locator('#actividad')).toHaveValue('');
+    // Sin recargar: el almacén de prueba vive en memoria.
+    await page.getByRole('button', { name: /Exportar/ }).click();
+    await page.getByRole('button', { name: 'ERP (contabilidad)' }).click();
+    const fila = page.locator('.card').filter({ hasText: 'Vista previa' }).locator('tbody tr').filter({ hasText: 'ALMUERZO JUAN GABRIEL CHAN ITZA' });
+    await expect(fila).toContainText('PERIODO 41 MONTAJE Y DESMONTAJE');
+    await expect(fila).toContainText('17,106');
+  });
+});
