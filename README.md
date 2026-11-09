@@ -173,8 +173,12 @@ variantes de supervisor de Semana, Empleados y Tarifas (34 en total). Se regener
 - **Recibos para firmar, por cuenta:** se generan de los registros marcados (o de uno con su botón) y se agrupan
   por empleado, semana y cuenta. Hay tres cuentas que se pagan por separado: horas extra; desayuno y cena;
   almuerzo. Quien cobra las tres firma tres recibos. Cada recibo lista sus registros (fecha, concepto, importe),
-  lleva fecha de pago, semana de trabajo, total y firma. Van dos por hoja carta si tienen hasta 8 líneas; si no,
-  hoja completa.
+  lleva fecha de pago, semana de trabajo, total y firma. Impresión (9 nov 2026): todo el PDF va en media hoja
+  carta si todos caben (hasta 12 líneas; desayuno y cena del mismo día en una línea) y, si alguno no cabe, todo en
+  hoja completa, nunca mezclado. En media hoja el orden es para "cortar y apilar": se imprime a una cara, se corta
+  el montón completo y la pila de abajo va debajo de la de arriba; quedan en orden y juntos por empleado. El PDF
+  va comprimido y con coordenadas de 2 decimales (`floatPrecision`): con los 16 de jsPDF algunas impresoras que
+  interpretan el PDF por su cuenta dejaban páginas sin imprimir.
 - **Edición de registros** (sólo supervisor, migración 0005): fecha, tipo, horas, comidas y tarifa manual. El
   empleado no cambia (se elimina y se recaptura). La tarifa se recalcula sólo si cambia el tipo o la fecha; las
   comidas conservan el monto con que se capturaron. Queda quién editó y cuándo (`editado_por`, `editado_at`).

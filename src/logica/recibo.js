@@ -2,8 +2,12 @@
 // · Uno por empleado, semana y cuenta, con todos sus registros como líneas (fecha, concepto, importe).
 // · Tres cuentas que se pagan por separado: horas extra; desayuno y cena; almuerzo. Quien cobra las tres
 //   firma tres recibos.
-// · Dos recibos por hoja carta cuando caben (hasta 8 líneas); si no, el recibo ocupa la hoja completa.
-// agruparRecibos es pura (con pruebas); generarRecibos arma el PDF con jsPDF (se carga al usarse).
+// · Impresión (pedido del usuario, 9 nov 2026): todos los recibos del PDF van en media hoja carta si todos
+//   caben (hasta 12 líneas); si alguno no cabe, todos van en hoja completa. Nunca mezclados.
+// · En media hoja el orden es para "cortar y apilar": se imprime a una cara, se corta el montón completo por la
+//   mitad y la pila de abajo va debajo de la de arriba; así quedan en orden y los de cada empleado, juntos.
+// · El desayuno y la cena de un mismo día van en una sola línea.
+// agruparRecibos y acomodoRecibos son puras (con pruebas); generarRecibos arma el PDF con jsPDF.
 import { format } from 'date-fns';
 import { es } from 'date-fns/locale';
 import { parseD, rangoSemanaTexto } from './fechas.js';
@@ -14,7 +18,7 @@ export const CUENTAS = [
   { clave: 'AL', titulo: 'Almuerzo' },
 ];
 const ORDEN_CUENTA = Object.fromEntries(CUENTAS.map((c, i) => [c.clave, i]));
-const LINEAS_MEDIA_HOJA = 8;
+export const LINEAS_MEDIA_HOJA = 12;
 
 const pesos = new Intl.NumberFormat('es-MX', { style: 'currency', currency: 'MXN', minimumFractionDigits: 2 });
 const fechaLinea = (fecha) => format(parseD(fecha), 'EEE dd MMM', { locale: es });
@@ -64,9 +68,41 @@ export function agruparRecibos(registros) {
     }
   }
   const lista = [...recibos.values()];
-  for (const r of lista) r.lineas.sort((a, b) => a.fecha.localeCompare(b.fecha) || a.registro - b.registro);
+  for (const r of lista) {
+    r.lineas.sort((a, b) => a.fecha.localeCompare(b.fecha) || a.registro - b.registro);
+    if (r.cuenta === 'DC') r.lineas = unirPorDia(r.lineas);
+  }
   return lista.sort((a, b) => a.nombre.localeCompare(b.nombre, 'es') || a.anio - b.anio || a.semana - b.semana
     || ORDEN_CUENTA[a.cuenta] - ORDEN_CUENTA[b.cuenta]);
+}
+
+/** Desayuno y cena del mismo día en una línea: "Desayuno $60.00 + Cena $70.00", con la suma como importe. */
+function unirPorDia(lineas) {
+  const porDia = [];
+  for (const l of lineas) {
+    const ultimo = porDia.at(-1);
+    if (ultimo?.fecha === l.fecha) ultimo.partes.push(l);
+    else porDia.push({ fecha: l.fecha, partes: [l] });
+  }
+  return porDia.map(({ fecha, partes }) => ({
+    cuenta: 'DC',
+    fecha,
+    concepto: partes.length === 1 ? partes[0].concepto : partes.map((x) => `${x.concepto} ${pesos.format(x.importe)}`).join(' + '),
+    importe: partes.reduce((t, x) => t + x.importe, 0),
+    registro: partes[0].registro,
+  }));
+}
+
+/**
+ * Páginas del PDF: [[recibo] | [arriba, abajo]]. Media hoja si todos caben; si no, hoja completa para todos.
+ * En media hoja, la hoja i lleva el recibo i arriba y el i + (número de hojas) abajo ("cortar y apilar").
+ */
+export function acomodoRecibos(recibos) {
+  const media = recibos.every((r) => r.lineas.length <= LINEAS_MEDIA_HOJA);
+  if (!media) return { media, paginas: recibos.map((r) => [r]) };
+  const hojas = Math.ceil(recibos.length / 2);
+  const paginas = Array.from({ length: hojas }, (_, i) => [recibos[i], recibos[hojas + i]].filter(Boolean));
+  return { media, paginas };
 }
 
 const fechaTexto = (fecha) => format(parseD(fecha), "d 'de' MMMM 'de' yyyy", { locale: es });
@@ -76,41 +112,40 @@ export async function generarRecibos(registros, { fechaPago }) {
   const recibos = agruparRecibos(registros);
   if (!recibos.length) throw new Error('Los registros elegidos no tienen importes que pagar.');
   const { jsPDF } = await import('jspdf');
-  const pdf = new jsPDF({ unit: 'mm', format: 'letter' });
+  // Compatibilidad con impresoras: coordenadas con 2 decimales (jsPDF usa 16 por omisión, y el intérprete de
+  // algunas impresoras falla con números tan largos) y contenido comprimido.
+  const pdf = new jsPDF({ unit: 'mm', format: 'letter', floatPrecision: 2, compress: true });
   const ANCHO = 215.9;
   const ALTO = 279.4;
   const MITAD = ALTO / 2;
   const IZQ = 18;
   const DER = ANCHO - 18;
+  const { media, paginas } = acomodoRecibos(recibos);
+  const fila = media ? 4.6 : 5.5; // alto de cada línea de la tabla
 
-  // Acomodo: mitad de hoja si cabe; si no, hoja completa. `ocupado`: 0 vacía, 1 mitad de arriba usada, 2 llena.
-  let ocupado = 0;
-  let primera = true;
-  const lugar = (completo) => {
-    if (primera) { primera = false; } else if (completo || ocupado !== 1) { pdf.addPage(); ocupado = 0; }
-    if (completo) { ocupado = 2; return { y0: 0, alto: ALTO }; }
-    const y0 = ocupado === 1 ? MITAD : 0;
-    ocupado = ocupado === 1 ? 2 : 1;
-    return { y0, alto: MITAD };
-  };
-
-  recibos.forEach((rec) => {
-    const completo = rec.lineas.length > LINEAS_MEDIA_HOJA;
-    const { y0, alto } = lugar(completo);
-    if (!completo && y0 > 0) {
+  paginas.forEach((pagina, n) => {
+    if (n > 0) pdf.addPage();
+    if (media) {
       pdf.setDrawColor(170).setLineWidth(0.2).setLineDashPattern([2, 2], 0).line(8, MITAD, ANCHO - 8, MITAD).setLineDashPattern([], 0);
+      pdf.setFont('helvetica', 'normal').setFontSize(6.5).setTextColor(150)
+        .text('Cortar aquí. Corta todo el montón junto y pon la pila de abajo debajo de la de arriba.', ANCHO / 2, MITAD - 1.5, { align: 'center' });
+      pdf.setTextColor(0);
     }
-    let y = y0 + 14;
+    pagina.forEach((rec, i) => dibujar(rec, media ? i * MITAD : 0, media ? MITAD : ALTO));
+  });
+
+  function dibujar(rec, y0, alto) {
+    let y = y0 + (media ? 12 : 14);
     pdf.setTextColor(0).setFont('helvetica', 'bold').setFontSize(13).text(`RECIBO DE PAGO · ${rec.titulo.toUpperCase()}`, IZQ, y);
     pdf.setFont('helvetica', 'normal').setFontSize(8.5).setTextColor(110)
       .text(`Folio S${rec.semana}-${rec.anio}-E${rec.empleadoId}-${rec.cuenta}`, DER, y, { align: 'right' });
     pdf.setTextColor(0);
 
-    y += 9;
+    y += media ? 8 : 9;
     const dato = (etiqueta, valor) => {
       pdf.setFont('helvetica', 'bold').setFontSize(9.5).text(etiqueta, IZQ, y);
       pdf.setFont('helvetica', 'normal').text(valor, IZQ + 36, y);
-      y += 5.5;
+      y += media ? 5 : 5.5;
     };
     dato('Empleado:', rec.nombre);
     dato('Fecha de pago:', fechaTexto(fechaPago));
@@ -124,7 +159,7 @@ export async function generarRecibos(registros, { fechaPago }) {
     pdf.line(IZQ, y, DER, y);
     pdf.setFont('helvetica', 'normal').setFontSize(9.5);
     for (const l of rec.lineas) {
-      y += 5.5;
+      y += fila;
       pdf.text(fechaLinea(l.fecha), IZQ, y).text(l.concepto, IZQ + 30, y).text(pesos.format(l.importe), DER, y, { align: 'right' });
     }
     y += 2.5;
@@ -141,7 +176,7 @@ export async function generarRecibos(registros, { fechaPago }) {
     pdf.setFontSize(9).text('Firma del empleado', centro, yFirma + 4.5, { align: 'center' });
     pdf.setFontSize(8).setTextColor(110).text(rec.nombre, centro, yFirma + 8.5, { align: 'center' });
     pdf.setTextColor(0);
-  });
+  }
 
   return pdf.output('blob');
 }
