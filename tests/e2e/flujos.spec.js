@@ -241,6 +241,25 @@ test('alta de empleado rechaza nombres duplicados sin importar acentos', async (
   await expect(page.locator('.view-head p')).toHaveText('26 activos · 2 inactivos · 5 eventuales');
 });
 
+test('editar empleado: pasa de fijo a eventual y el capturista no ve el botón', async ({ page }) => {
+  await page.goto('/catalogos/empleados');
+  await page.locator('#emp-q').fill('Yahir');
+  await page.getByRole('button', { name: 'Editar Yahir Antonio Nah Molina' }).click();
+  await expect(page.locator('#ne-nombre')).toHaveValue('Yahir Antonio Nah Molina');
+  await expect(page.locator('#ne-grupo')).toHaveValue('P. Fijo');
+  await page.locator('#ne-grupo').selectOption('Eventual');
+  await page.getByRole('button', { name: 'Guardar cambios' }).click();
+  await expect(page.locator('.toast')).toHaveText('Guardado: Yahir Antonio Nah Molina');
+  const fila = page.locator('tbody tr', { hasText: 'Yahir Antonio Nah Molina' });
+  await expect(fila).toContainText('Eventual');
+  await expect(fila).toContainText('EVENTUAL');
+  await expect(page.locator('.view-head p')).toHaveText('25 activos · 2 inactivos · 5 eventuales');
+
+  await comoRol(page, 'CAPTURISTA');
+  await page.goto('/catalogos/empleados');
+  await expect(page.getByRole('button', { name: /^Editar / })).toHaveCount(0);
+});
+
 test.describe('Recibos', () => {
   test('un recibo por registro con la fecha de pago elegida', async ({ page }) => {
     await page.goto('/semana');

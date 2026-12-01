@@ -27,6 +27,7 @@ export const fuenteApi = {
   cerrarSemana: ({ anio, semana }) => pedir('POST', '/semanas-cerradas', { anio, semana }),
   crearEmpleado: (datos) => pedir('POST', '/empleados', datos),
   cambiarActivo: (id, activo) => pedir('PATCH', `/empleados/${id}`, { activo }),
+  editarEmpleado: (id, datos) => pedir('PATCH', `/empleados/${id}`, datos),
   guardarTarifas: (cambios) => pedir('PATCH', '/tipos', { cambios }),
   guardarParametros: (cambios) => pedir('PATCH', '/parametros', { cambios }),
 };

@@ -65,5 +65,7 @@ export const useEliminarRegistros = () => useMutacion((ids, usuario) => almacen.
 export const useGuardarParametros = () => useMutacion((cambios, usuario) => almacen.guardarParametros(cambios, usuario), [['parametros']]);
 export const useCerrarSemana = () => useMutacion((semana, usuario) => almacen.cerrarSemana(semana, usuario), [['semanas-cerradas']]);
 export const useCrearEmpleado = () => useMutacion((datos, usuario) => almacen.crearEmpleado(datos, usuario), [['empleados']]);
+// Editar un empleado cambia nombre y grupo en los registros que se muestran: se refrescan los dos.
+export const useEditarEmpleado = () => useMutacion(({ id, ...datos }, usuario) => almacen.editarEmpleado(id, datos, usuario), [['empleados'], ['registros']]);
 export const useCambiarActivo = () => useMutacion(({ id, activo }, usuario) => almacen.cambiarActivo(id, activo, usuario), [['empleados']]);
 export const useGuardarTarifas = () => useMutacion((cambios, usuario) => almacen.guardarTarifas(cambios, usuario), [['tipos']]);

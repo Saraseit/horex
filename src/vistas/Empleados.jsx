@@ -7,7 +7,7 @@ import Interruptor from '../componentes/Interruptor.jsx';
 import Segmentado from '../componentes/Segmentado.jsx';
 import Tabla from '../componentes/Tabla.jsx';
 import { useToast } from '../componentes/useToast.js';
-import { useCambiarActivo, useConteos, useCrearEmpleado, useEmpleados } from '../datos/consultas.js';
+import { useCambiarActivo, useConteos, useCrearEmpleado, useEditarEmpleado, useEmpleados } from '../datos/consultas.js';
 import { nombreCorto, normalizar, siNo } from '../logica/formato.js';
 import { useSesion } from '../sesion/contexto.js';
 
@@ -23,10 +23,13 @@ export default function Empleados() {
   const empleadosQ = useEmpleados();
   const conteosQ = useConteos();
   const crear = useCrearEmpleado();
+  const editar = useEditarEmpleado();
   const cambiarActivo = useCambiarActivo();
   const [consulta, setConsulta] = useState('');
   const [filtro, setFiltro] = useState('activos');
   const [formularioAbierto, setFormularioAbierto] = useState(false);
+  // null = alta de un empleado nuevo; si no, el empleado que se está editando.
+  const [editando, setEditando] = useState(null);
 
   if ([empleadosQ, conteosQ].some((q) => q.isPending)) return <Cargando error={empleadosQ.error || conteosQ.error} />;
 
@@ -44,21 +47,47 @@ export default function Empleados() {
     const f = new FormData(ev.currentTarget);
     const nombre = String(f.get('nombre')).trim().replace(/\s+/g, ' ');
     if (!nombre) return;
-    crear.mutate({
+    const datos = {
       nombre,
       puesto: f.get('puesto'),
       grupo: f.get('grupo'),
       imss: f.get('imss') === 'SI',
       genera_he: f.get('genera_he') === 'SI',
-    }, {
+    };
+    if (editando) {
+      editar.mutate({ id: editando.id, ...datos }, {
+        onSuccess: () => {
+          cerrarFormulario();
+          toast(`Guardado: ${nombre}`);
+        },
+        onError: (e) => toast(e.message),
+      });
+      return;
+    }
+    crear.mutate(datos, {
       onSuccess: () => {
-        setFormularioAbierto(false);
+        cerrarFormulario();
         setFiltro('activos');
         setConsulta('');
         toast(`Alta: ${nombre}`);
       },
       onError: (e) => toast(e.message),
     });
+  }
+
+  function abrirAlta() {
+    setEditando(null);
+    setFormularioAbierto(true);
+  }
+
+  function abrirEdicion(e) {
+    setEditando(e);
+    setFormularioAbierto(true);
+  }
+
+  function cerrarFormulario() {
+    setFormularioAbierto(false);
+    setEditando(null);
   }
 
   function alternar(e) {
@@ -86,53 +115,73 @@ export default function Empleados() {
         />
       ),
     },
+    ...(esSupervisor ? [{
+      id: 'editar',
+      encabezado: '',
+      celda: (e) => (
+        <button type="button" className="btn btn-ghost btn-xs" aria-label={`Editar ${e.nombre}`} onClick={() => abrirEdicion(e)}>
+          Editar
+        </button>
+      ),
+    }] : []),
   ];
+  const deEdicion = editando ?? {};
 
   return (
     <section className="view">
       <EncabezadoVista titulo="Catálogo de empleados" subtitulo={`${activos} activos · ${empleados.length - activos} inactivos · ${eventuales} eventuales`}>
         <input className="input sm" id="emp-q" aria-label="Buscar empleado" placeholder="Buscar nombre o puesto…" value={consulta} onChange={(e) => setConsulta(e.target.value)} style={{ width: 220 }} />
         <Segmentado opciones={FILTROS} valor={filtro} alCambiar={setFiltro} />
-        <button type="button" className="btn btn-primary" disabled={!esSupervisor} title={esSupervisor ? undefined : 'Solo supervisor'} onClick={() => setFormularioAbierto(true)}>
+        <button type="button" className="btn btn-primary" disabled={!esSupervisor} title={esSupervisor ? undefined : 'Solo supervisor'} onClick={abrirAlta}>
           + Nuevo empleado
         </button>
       </EncabezadoVista>
       {!esSupervisor && (
         <Alerta tipo="amber" icono="🔒">
-          Estás como <strong>Capturista</strong>: puedes consultar el catálogo, pero dar de alta o desactivar empleados es solo del supervisor.
+          Estás como <strong>Capturista</strong>: puedes consultar el catálogo, pero dar de alta, editar o desactivar empleados es solo del supervisor.
         </Alerta>
       )}
       <div className="card">
         {formularioAbierto && (
-          <form className="form-panel" onSubmit={guardar} style={{ borderTop: 'none', borderRadius: 'var(--radius-lg) var(--radius-lg) 0 0' }}>
+          <form key={editando?.id ?? 'nuevo'} className="form-panel" onSubmit={guardar} style={{ borderTop: 'none', borderRadius: 'var(--radius-lg) var(--radius-lg) 0 0' }}>
+            {editando && (
+              <div className="field" style={{ gridColumn: '1 / -1' }}>
+                <strong>Editar empleado</strong>
+                <span className="faint" style={{ fontSize: 12 }}>
+                  Los cambios aplican a lo que se capture de aquí en adelante. Los registros ya guardados conservan su tarifa y sus montos de comida.
+                </span>
+              </div>
+            )}
             <div className="field" style={{ gridColumn: 'span 2' }}>
               <label className="label" htmlFor="ne-nombre">Nombre completo <span className="required">*</span></label>
-              <input className="input" id="ne-nombre" name="nombre" required placeholder="Nombre(s) y apellidos" autoFocus />
+              <input className="input" id="ne-nombre" name="nombre" required placeholder="Nombre(s) y apellidos" autoFocus defaultValue={deEdicion.nombre} />
             </div>
             <div className="field">
               <label className="label" htmlFor="ne-puesto">Puesto</label>
-              <select className="select" id="ne-puesto" name="puesto" defaultValue="Operador cargador">
+              <select className="select" id="ne-puesto" name="puesto" defaultValue={deEdicion.puesto ?? 'Operador cargador'}>
                 {puestos.map((p) => <option key={p}>{p}</option>)}
               </select>
             </div>
             <div className="field">
               <label className="label" htmlFor="ne-grupo">Grupo</label>
-              <select className="select" id="ne-grupo" name="grupo"><option>P. Fijo</option><option>Eventual</option></select>
+              <select className="select" id="ne-grupo" name="grupo" defaultValue={deEdicion.grupo}><option>P. Fijo</option><option>Eventual</option></select>
             </div>
             <div className="field">
               <label className="label" htmlFor="ne-imss">IMSS</label>
-              <select className="select" id="ne-imss" name="imss"><option>SI</option><option>NO</option></select>
+              <select className="select" id="ne-imss" name="imss" defaultValue={editando ? (editando.imss ? 'SI' : 'NO') : undefined}><option>SI</option><option>NO</option></select>
             </div>
             <div className="field">
               <label className="label" htmlFor="ne-genera">Genera HE</label>
-              <select className="select" id="ne-genera" name="genera_he">
+              <select className="select" id="ne-genera" name="genera_he" defaultValue={editando ? (editando.genera_he ? 'SI' : 'NO') : undefined}>
                 <option value="SI">Sí</option>
                 <option value="NO">No (solo alimentos)</option>
               </select>
             </div>
             <div className="form-actions">
-              <button type="button" className="btn btn-ghost" onClick={() => setFormularioAbierto(false)}>Cancelar</button>
-              <button type="submit" className="btn btn-primary" disabled={crear.isPending}>Guardar empleado</button>
+              <button type="button" className="btn btn-ghost" onClick={cerrarFormulario}>Cancelar</button>
+              <button type="submit" className="btn btn-primary" disabled={crear.isPending || editar.isPending}>
+                {editando ? 'Guardar cambios' : 'Guardar empleado'}
+              </button>
             </div>
           </form>
         )}
@@ -142,7 +191,7 @@ export default function Empleados() {
           clave={(e) => e.id}
           estiloWrap={formularioAbierto ? undefined : { borderTop: 'none' }}
           estiloFila={(e) => (e.activo ? undefined : { opacity: 0.55 })}
-          vacio={<tr><td colSpan={8}><div className="empty-state">Sin resultados</div></td></tr>}
+          vacio={<tr><td colSpan={columnas.length}><div className="empty-state">Sin resultados</div></td></tr>}
         />
       </div>
       <div className="faint" style={{ fontSize: 12 }}>

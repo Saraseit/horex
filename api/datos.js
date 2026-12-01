@@ -67,15 +67,41 @@ export function rutasDatos(bd) {
     }
   }));
 
+  // Cambios parciales: sólo se tocan los campos que llegan. El reclutador sigue al grupo, como en el alta.
+  // Los registros ya capturados conservan sus montos: tarifa y comidas se fijan al capturar.
   r.patch('/empleados/:id', envolver(async (req, res) => {
     exigirSupervisor(req);
     const id = entero(req.params.id, 'Empleado');
-    const fila = await como(req, async (c) => (await c.query(
-      'update empleados set activo = $2 where id = $1 returning id, nombre, puesto, grupo, reclutador, imss, genera_he, activo',
-      [id, !!req.body?.activo],
-    )).rows[0]);
-    if (!fila) throw new ErrorHttp(404, 'El empleado no existe.');
-    res.json(fila);
+    const b = req.body ?? {};
+    const campos = {};
+    if (b.nombre !== undefined) {
+      campos.nombre = String(b.nombre ?? '').trim().replace(/\s+/g, ' ');
+      if (!campos.nombre) throw new ErrorHttp(400, 'Escribe el nombre completo.');
+    }
+    if (b.puesto !== undefined) {
+      campos.puesto = String(b.puesto ?? '').trim();
+      if (!campos.puesto) throw new ErrorHttp(400, 'Escribe el puesto.');
+    }
+    if (b.grupo !== undefined) {
+      if (!['P. Fijo', 'Eventual'].includes(b.grupo)) throw new ErrorHttp(400, 'Grupo no válido.');
+      campos.grupo = b.grupo;
+      campos.reclutador = b.grupo === 'Eventual' ? 'EVENTUAL' : 'FIJO';
+    }
+    for (const k of ['imss', 'genera_he', 'activo']) if (b[k] !== undefined) campos[k] = !!b[k];
+    const claves = Object.keys(campos);
+    if (!claves.length) throw new ErrorHttp(400, 'No hay cambios que guardar.');
+    try {
+      const fila = await como(req, async (c) => (await c.query(
+        `update empleados set ${claves.map((k, i) => `${k} = $${i + 2}`).join(', ')} where id = $1
+         returning id, nombre, puesto, grupo, reclutador, imss, genera_he, activo`,
+        [id, ...claves.map((k) => campos[k])],
+      )).rows[0]);
+      if (!fila) throw new ErrorHttp(404, 'El empleado no existe.');
+      res.json(fila);
+    } catch (e) {
+      if (e.code === '23505') throw new ErrorHttp(409, 'Ya existe un empleado con ese nombre');
+      throw e;
+    }
   }));
 
   // ── Tarifas y parámetros ──

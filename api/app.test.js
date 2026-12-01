@@ -233,6 +233,32 @@ describe.skipIf(!URL_API || !CONTRASENA)('API de sesión (rama desarrollo)', () 
       await json(supervisor, 'POST', '/registros/eliminar', { ids: [datos.id] });
     });
 
+    it('editar empleado: sólo el supervisor; el grupo cambia lo nuevo y no lo ya capturado', async () => {
+      const { datos: empleados } = await json(supervisor, 'GET', '/empleados');
+      const fijo = empleados.find((e) => e.activo && e.genera_he && e.grupo === 'P. Fijo');
+      const { datos: p } = await json(supervisor, 'GET', '/parametros');
+      const cena = (empleado_id) => json(capturista, 'POST', '/registros', { empleado_id, fecha: '2026-10-06', tipo_clave: null, horas: 0, cena: true });
+      const antes = (await cena(fijo.id)).datos;
+      let despues;
+      expect((await json(capturista, 'PATCH', `/empleados/${fijo.id}`, { grupo: 'Eventual' })).estado).toBe(403);
+      try {
+        const editado = await json(supervisor, 'PATCH', `/empleados/${fijo.id}`, { grupo: 'Eventual', puesto: 'Puesto de prueba' });
+        expect(editado).toEqual({ estado: 200, datos: { ...fijo, grupo: 'Eventual', reclutador: 'EVENTUAL', puesto: 'Puesto de prueba' } });
+        despues = (await cena(fijo.id)).datos;
+        expect(despues.importe_cena).toBe(p.monto_cena_eventual);
+        expect((await json(supervisor, 'GET', `/registros/${antes.id}`)).datos).toMatchObject({ importe_cena: p.monto_cena, grupo: 'Eventual' });
+        const otro = empleados.find((e) => e.id !== fijo.id);
+        expect(await json(supervisor, 'PATCH', `/empleados/${fijo.id}`, { nombre: ` ${otro.nombre.toLowerCase()} ` }))
+          .toEqual({ estado: 409, datos: { error: 'Ya existe un empleado con ese nombre' } });
+        expect((await json(supervisor, 'PATCH', `/empleados/${fijo.id}`, { grupo: 'Otro' })).estado).toBe(400);
+        expect((await json(supervisor, 'PATCH', `/empleados/${fijo.id}`, {})).estado).toBe(400);
+      } finally {
+        await json(supervisor, 'PATCH', `/empleados/${fijo.id}`, { grupo: fijo.grupo, puesto: fijo.puesto });
+        await json(supervisor, 'POST', '/registros/eliminar', { ids: [antes.id, despues?.id].filter(Boolean) });
+      }
+      expect((await json(supervisor, 'GET', '/empleados')).datos.find((e) => e.id === fijo.id)).toEqual(fijo);
+    });
+
     it('rechazos de la base llegan con su mensaje', async () => {
       const { datos: empleados } = await json(supervisor, 'GET', '/empleados');
       const fijo = empleados.find((e) => e.activo && e.genera_he);

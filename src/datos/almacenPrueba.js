@@ -201,6 +201,23 @@ export const almacen = {
     return responder(empleado);
   },
 
+  /** Cambios parciales (nombre, puesto, grupo, imss, genera_he). Los registros guardados no cambian de monto. */
+  editarEmpleado(id, datos, usuario) {
+    try { exigirSupervisor(usuario); } catch (e) { return fallar(e.message); }
+    const e = estado.empleados.find((x) => x.id === id);
+    if (!e) return fallar('El empleado no existe.');
+    const cambios = { ...datos };
+    if (cambios.nombre !== undefined) {
+      cambios.nombre = String(cambios.nombre).trim().replace(/\s+/g, ' ');
+      if (!cambios.nombre) return fallar('Escribe el nombre completo.');
+      if (estado.empleados.some((x) => x.id !== id && normalizar(x.nombre) === normalizar(cambios.nombre))) return fallar('Ya existe un empleado con ese nombre');
+    }
+    if (cambios.grupo !== undefined) cambios.reclutador = cambios.grupo === 'Eventual' ? 'EVENTUAL' : 'FIJO';
+    for (const k of ['imss', 'genera_he']) if (cambios[k] !== undefined) cambios[k] = !!cambios[k];
+    Object.assign(e, cambios);
+    return responder(e);
+  },
+
   cambiarActivo(id, activo, usuario) {
     try { exigirSupervisor(usuario); } catch (e) { return fallar(e.message); }
     const e = estado.empleados.find((x) => x.id === id);
