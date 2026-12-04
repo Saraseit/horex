@@ -20,6 +20,11 @@ export const useRegistrosSemana = ({ anio, semana }) => useQuery({
   queryFn: () => almacen.registros({ anio, semana }),
 });
 
+export const useCaja = ({ anio, semana }) => useQuery({
+  queryKey: ['caja', anio, semana],
+  queryFn: () => almacen.caja({ anio, semana }),
+});
+
 export const useRegistrosRango = (desde, hasta) => useQuery({
   queryKey: ['registros', 'rango', desde, hasta],
   queryFn: () => almacen.registros({ desde, hasta }),
@@ -69,3 +74,5 @@ export const useCrearEmpleado = () => useMutacion((datos, usuario) => almacen.cr
 export const useEditarEmpleado = () => useMutacion(({ id, ...datos }, usuario) => almacen.editarEmpleado(id, datos, usuario), [['empleados'], ['registros']]);
 export const useCambiarActivo = () => useMutacion(({ id, activo }, usuario) => almacen.cambiarActivo(id, activo, usuario), [['empleados']]);
 export const useGuardarTarifas = () => useMutacion((cambios, usuario) => almacen.guardarTarifas(cambios, usuario), [['tipos']]);
+export const useMovimientoCaja = () => useMutacion((datos, usuario) => almacen.crearMovimientoCaja(datos, usuario), [['caja']]);
+export const useAnularMovimientoCaja = () => useMutacion(({ id, motivo }, usuario) => almacen.anularMovimientoCaja(id, motivo, usuario), [['caja']]);

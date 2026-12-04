@@ -6,6 +6,7 @@ import { crearApp } from './app.js';
 import { crearBd } from './bd.js';
 import { validarConfiguracion } from './configuracion.js';
 import { contrasenaLegible, hashContrasena, verificarContrasena } from './contrasenas.js';
+import { combinar, cuentasPorPersona, necesidadIdeal, saldo } from '../src/logica/caja.js';
 
 try { process.loadEnvFile(fileURLToPath(new URL('../.env', import.meta.url))); } catch { /* sin .env */ }
 const URL_API = process.env.DATABASE_URL_DESARROLLO_API;
@@ -257,6 +258,50 @@ describe.skipIf(!URL_API || !CONTRASENA)('API de sesión (rama desarrollo)', () 
         await json(supervisor, 'POST', '/registros/eliminar', { ids: [antes.id, despues?.id].filter(Boolean) });
       }
       expect((await json(supervisor, 'GET', '/empleados')).datos.find((e) => e.id === fijo.id)).toEqual(fijo);
+    });
+
+    it('caja: sólo el supervisor; pago exacto; sin piezas negativas; anular devuelve el dinero', async () => {
+      const semana = { anio: 2026, semana: 41 };
+      const q = `/caja?anio=2026&semana=41`;
+      const saldoDe = async () => saldo((await json(capturista, 'GET', q)).datos);
+      const inicial = await saldoDe();
+      const { datos: regs } = await json(supervisor, 'GET', '/registros?anio=2026&semana=41');
+      const { datos: movs } = await json(supervisor, 'GET', q);
+      const persona = cuentasPorPersona(regs, movs).find((p) => p.porPagar > 0 && Number.isInteger(p.porPagar));
+      const piezas = necesidadIdeal([persona.porPagar]);
+      const mov = (cookie, datos) => json(cookie, 'POST', '/caja/movimientos', { ...semana, ...datos });
+
+      expect((await mov(capturista, { tipo: 'ENTRADA', piezas })).estado).toBe(403);
+      const entrada = await mov(supervisor, { tipo: 'ENTRADA', piezas: { ...piezas, 1000: (piezas[1000] ?? 0) + 1, 5: piezas[5] ?? 0 }, nota: 'prueba' });
+      expect(entrada.estado).toBe(201);
+      expect(entrada.datos).toMatchObject({ tipo: 'ENTRADA', monto: persona.porPagar + 1000, creado_por_nombre: expect.any(String) });
+      try {
+        expect((await mov(supervisor, { tipo: 'ENTRADA', piezas: { 3: 1 } })).datos.error).toBe('Denominación no válida: 3.');
+        expect((await mov(supervisor, { tipo: 'SALIDA', piezas: { 1000: 1 } })).datos.error).toBe('Escribe una nota que explique el movimiento.');
+        const salida = await mov(supervisor, { tipo: 'SALIDA', piezas: { 1000: 999 }, nota: 'demasiado' });
+        expect(salida).toMatchObject({ estado: 400, datos: { error: expect.stringMatching(/^No hay suficientes piezas de \$1000/) } });
+
+        const pago = (p) => mov(supervisor, { tipo: 'PAGO', empleado_id: persona.empleado_id, piezas: p });
+        expect((await pago({ 1000: 1 })).datos.error).toMatch(/^El pago debe ser exactamente \$/);
+        const pagado = await pago(piezas);
+        expect(pagado).toMatchObject({ estado: 201, datos: { monto: persona.porPagar, empleado_nombre: persona.nombre } });
+        expect((await pago(piezas)).datos.error).toMatch(/no tiene nada por cobrar/);
+        expect(await saldoDe()).toEqual(combinar(inicial, { 1000: 1 }));
+
+        const conteo = await mov(supervisor, { tipo: 'ARQUEO', piezas: {} });
+        expect(conteo.datos.esperado).toEqual(combinar(inicial, { 1000: 1 }));
+
+        const anular = (cookie, id, motivo) => json(cookie, 'POST', `/caja/movimientos/${id}/anular`, { motivo });
+        expect((await anular(capturista, pagado.datos.id, 'x')).estado).toBe(403);
+        expect((await anular(supervisor, pagado.datos.id, ' ')).estado).toBe(400);
+        const anulado = await anular(supervisor, pagado.datos.id, 'se devolvió');
+        expect(anulado.datos).toMatchObject({ motivo_anulacion: 'se devolvió', anulado_por_nombre: entrada.datos.creado_por_nombre });
+        expect((await anular(supervisor, pagado.datos.id, 'otra vez')).datos.error).toBe('El movimiento ya estaba anulado.');
+        expect(await saldoDe()).toEqual(combinar(inicial, entrada.datos.piezas));
+      } finally {
+        await json(supervisor, 'POST', `/caja/movimientos/${entrada.datos.id}/anular`, { motivo: 'fin de la prueba' });
+      }
+      expect(await saldoDe()).toEqual(inicial);
     });
 
     it('rechazos de la base llegan con su mensaje', async () => {

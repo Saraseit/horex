@@ -1,6 +1,7 @@
 // Fase 1: base de datos en memoria con los datos de la demo. Imita lo que harán Postgres y la API
 // (tarifa calculada al guardar, semanas cerradas, borrado lógico, permisos) para que las vistas ya
 // trabajen con la forma final de los datos. Se reemplaza por llamadas a la API en las fases 2–4.
+import { MOVIMIENTOS, VALORES, combinar, limpiar, montoDe, saldo } from '../logica/caja.js';
 import { compararSemanas, hoy, semanaISO } from '../logica/fechas.js';
 import { normalizar } from '../logica/formato.js';
 import { calcularTarifa, completarRegistro, etiquetaTipo, montoComida } from '../logica/reglas.js';
@@ -14,6 +15,7 @@ const estado = {
   parametros: { ...PARAMETROS_PRUEBA },
   registros: generarRegistrosPrueba().map(completarRegistro),
   semanasCerradas: structuredClone(SEMANAS_CERRADAS_PRUEBA),
+  caja: [],
 };
 
 const responder = (valor) => new Promise((ok) => setTimeout(() => ok(structuredClone(valor)), 0));
@@ -223,6 +225,61 @@ export const almacen = {
     const e = estado.empleados.find((x) => x.id === id);
     e.activo = activo;
     return responder(e);
+  },
+
+  // ── Caja: las mismas reglas que los triggers de 0010_caja.sql ──
+  caja: ({ anio, semana }) => responder(estado.caja.filter((m) => m.anio_iso === anio && m.semana === semana)),
+
+  crearMovimientoCaja(datos, usuario) {
+    try { exigirSupervisor(usuario); } catch (e) { return fallar(e.message); }
+    const { anio, semana, tipo } = datos;
+    if (!MOVIMIENTOS[tipo]) return fallar('Tipo de movimiento no válido.');
+    const malas = Object.keys(datos.piezas ?? {}).filter((k) => !VALORES.includes(Number(k)));
+    if (malas.length) return fallar(`Denominación no válida: ${malas[0]}.`);
+    const cantidades = Object.values(datos.piezas ?? {}).map(Number);
+    if (cantidades.some((c) => !Number.isInteger(c) || (tipo !== 'AJUSTE' && c < 0))) return fallar('Las cantidades no pueden ser negativas.');
+    const piezas = limpiar(datos.piezas);
+    const monto = montoDe(piezas);
+    const nota = String(datos.nota ?? '').trim() || null;
+    if (tipo !== 'ARQUEO' && !Object.keys(piezas).length) return fallar('Escribe cuántas piezas de cada denominación.');
+    if ((tipo === 'SALIDA' || tipo === 'AJUSTE') && !nota) return fallar('Escribe una nota que explique el movimiento.');
+    const deLaSemana = estado.caja.filter((m) => m.anio_iso === anio && m.semana === semana);
+    let empleado = null;
+    if (tipo === 'PAGO') {
+      empleado = estado.empleados.find((e) => e.id === datos.empleado_id);
+      if (!empleado) return fallar('El empleado no existe.');
+      const debe = vigentes().filter((r) => r.empleado_id === empleado.id && r.anio_iso === anio && r.semana === semana)
+        .reduce((a, r) => a + r.total, 0)
+        - deLaSemana.filter((m) => m.tipo === 'PAGO' && !m.anulado_at && m.empleado_id === empleado.id).reduce((a, m) => a + m.monto, 0);
+      if (debe <= 0) return fallar(`Este empleado no tiene nada por cobrar en la semana ${semana}.`);
+      if (monto !== debe) return fallar(`El pago debe ser exactamente $${debe} (se entregarían $${monto}).`);
+    }
+    const antes = saldo(deLaSemana);
+    const despues = combinar(antes, piezas, MOVIMIENTOS[tipo].signo);
+    const negativa = VALORES.find((v) => (despues[v] ?? 0) < 0);
+    if (negativa) return fallar(`No hay suficientes piezas de $${negativa} en la caja (faltarían ${-despues[negativa]}).`);
+    const movimiento = {
+      id: estado.caja.length + 1, anio_iso: anio, semana, tipo, piezas, monto, nota,
+      empleado_id: empleado?.id ?? null, empleado_nombre: empleado?.nombre ?? null,
+      esperado: tipo === 'ARQUEO' ? antes : null,
+      creado_por_nombre: usuario.nombre, created_at: new Date().toISOString(),
+      anulado_at: null, anulado_por_nombre: null, motivo_anulacion: null,
+    };
+    estado.caja.push(movimiento);
+    return responder(movimiento);
+  },
+
+  anularMovimientoCaja(id, motivo, usuario) {
+    try { exigirSupervisor(usuario); } catch (e) { return fallar(e.message); }
+    const m = estado.caja.find((x) => x.id === id);
+    if (!m) return fallar('El movimiento no existe.');
+    if (m.anulado_at) return fallar('El movimiento ya estaba anulado.');
+    if (!String(motivo ?? '').trim()) return fallar('Escribe el motivo de la anulación.');
+    const sinEl = saldo(estado.caja.filter((x) => x !== m && x.anio_iso === m.anio_iso && x.semana === m.semana));
+    const negativa = VALORES.find((v) => (sinEl[v] ?? 0) < 0);
+    if (negativa) return fallar(`No hay suficientes piezas de $${negativa} en la caja (faltarían ${-sinEl[negativa]}).`);
+    Object.assign(m, { anulado_at: new Date().toISOString(), anulado_por_nombre: usuario.nombre, motivo_anulacion: String(motivo).trim() });
+    return responder(m);
   },
 
   /** cambios: { clave: valor } de montos de comidas y tarifa de domingo del eventual. */

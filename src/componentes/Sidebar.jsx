@@ -19,6 +19,12 @@ const SECCIONES_NAVEGACION = [
     ],
   },
   {
+    etiqueta: 'Pagos',
+    items: [
+      { ruta: '/caja', icono: '¤', texto: 'Caja' },
+    ],
+  },
+  {
     etiqueta: 'Catálogos',
     items: [
       { ruta: '/catalogos/empleados', icono: '☰', texto: 'Empleados' },

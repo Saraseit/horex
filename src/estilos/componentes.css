@@ -241,3 +241,15 @@ th.sun,td.sun{background:color-mix(in srgb,var(--accent-light) 55%,transparent)}
 .menu-filtro-valor:hover{background:var(--surface-2)}
 .menu-filtro-valor.todos{font-weight:600;border-bottom:1px solid var(--border)}
 .menu-filtro-acciones{display:flex;justify-content:flex-end;gap:6px}
+
+/* Caja de pagos */
+.piezas-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(112px,1fr));gap:12px;padding:4px 20px 16px}
+.pieza-campo{display:flex;flex-direction:column;min-width:0}
+.pieza-campo .label{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pieza-campo .label .faint{text-transform:none;letter-spacing:0;font-weight:500}
+.pieza-campo .input{text-align:right;font-family:var(--font-mono)}
+.pieza-ref{font-size:11.5px;color:var(--fg-3);margin-top:4px;font-weight:500;font-family:var(--font-ui)}
+.pieza-ref.alerta{color:var(--warn);font-weight:600}
+.caja-total{font-family:var(--font-mono);font-variant-numeric:tabular-nums;font-size:20px;font-weight:700;display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}
+.tbl tr.anulado td{color:var(--fg-3)}
+.tbl tr.anulado td:nth-child(4){text-decoration:line-through}

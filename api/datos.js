@@ -104,6 +104,56 @@ export function rutasDatos(bd) {
     }
   }));
 
+  // ── Caja de pagos (0010): las reglas viven en los triggers; aquí sólo la forma de los datos ──
+  const MOVIMIENTO = `select m.*, e.nombre as empleado_nombre, u.nombre as creado_por_nombre, ua.nombre as anulado_por_nombre
+    from caja_movimientos m
+    left join empleados e on e.id = m.empleado_id
+    join usuarios u on u.id = m.creado_por
+    left join usuarios ua on ua.id = m.anulado_por`;
+
+  r.get('/caja', envolver(async (req, res) => {
+    const anio = entero(req.query.anio, 'Año');
+    const semana = entero(req.query.semana, 'Semana');
+    res.json(await como(req, async (c) => (await c.query(
+      `${MOVIMIENTO} where m.anio_iso = $1 and m.semana = $2 order by m.id`, [anio, semana],
+    )).rows));
+  }));
+
+  r.post('/caja/movimientos', envolver(async (req, res) => {
+    exigirSupervisor(req);
+    const b = req.body ?? {};
+    if (!['ENTRADA', 'SALIDA', 'PAGO', 'AJUSTE', 'ARQUEO'].includes(b.tipo)) throw new ErrorHttp(400, 'Tipo de movimiento no válido.');
+    if (!b.piezas || typeof b.piezas !== 'object' || Array.isArray(b.piezas)) throw new ErrorHttp(400, 'Las piezas no son válidas.');
+    const nota = String(b.nota ?? '').trim();
+    if (nota.length > 200) throw new ErrorHttp(400, 'La nota no puede pasar de 200 caracteres.');
+    const fila = await como(req, async (c) => {
+      const { id } = (await c.query(
+        `insert into caja_movimientos (anio_iso, semana, tipo, empleado_id, piezas, nota)
+         values ($1, $2, $3, $4, $5, $6) returning id`,
+        [entero(b.anio, 'Año'), entero(b.semana, 'Semana'), b.tipo,
+          b.tipo === 'PAGO' ? entero(b.empleado_id, 'Empleado') : null, JSON.stringify(b.piezas), nota || null],
+      )).rows[0];
+      return (await c.query(`${MOVIMIENTO} where m.id = $1`, [id])).rows[0];
+    });
+    res.status(201).json(fila);
+  }));
+
+  r.post('/caja/movimientos/:id/anular', envolver(async (req, res) => {
+    exigirSupervisor(req);
+    const id = entero(req.params.id, 'Movimiento');
+    const motivo = String(req.body?.motivo ?? '').trim();
+    if (!motivo) throw new ErrorHttp(400, 'Escribe el motivo de la anulación.');
+    if (motivo.length > 200) throw new ErrorHttp(400, 'El motivo no puede pasar de 200 caracteres.');
+    const fila = await como(req, async (c) => {
+      const n = (await c.query(
+        'update caja_movimientos set anulado_at = now(), motivo_anulacion = $2 where id = $1', [id, motivo],
+      )).rowCount;
+      return n ? (await c.query(`${MOVIMIENTO} where m.id = $1`, [id])).rows[0] : null;
+    });
+    if (!fila) throw new ErrorHttp(404, 'El movimiento no existe.');
+    res.json(fila);
+  }));
+
   // ── Tarifas y parámetros ──
   r.get('/tipos', envolver(async (req, res) => {
     res.json(await como(req, async (c) => (await c.query(

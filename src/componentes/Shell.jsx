@@ -11,6 +11,7 @@ const TITULOS = [
   ['/exportar', 'Exportar para nómina'],
   ['/catalogos/empleados', 'Catálogo de empleados'],
   ['/catalogos/tarifas', 'Tarifas y reglas'],
+  ['/caja', 'Caja de pagos'],
 ];
 
 const tituloDe = (pathname) => TITULOS.find(([ruta]) => pathname.startsWith(ruta))?.[1] ?? 'ProHorex';

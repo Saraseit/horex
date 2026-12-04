@@ -2,6 +2,7 @@ import { Navigate, Route, Routes } from 'react-router-dom';
 import Shell from './componentes/Shell.jsx';
 import RutaProtegida from './sesion/RutaProtegida.jsx';
 import { useSesion } from './sesion/contexto.js';
+import Caja from './vistas/Caja.jsx';
 import Empleados from './vistas/Empleados.jsx';
 import Exportar from './vistas/Exportar.jsx';
 import Login from './vistas/Login.jsx';
@@ -35,6 +36,7 @@ export default function App() {
           <Route path="reportes/empleado/:id?" element={<ReporteEmpleado />} />
           <Route path="reportes/periodo" element={<ReportePeriodo />} />
           <Route path="exportar" element={<Exportar />} />
+          <Route path="caja/:anio?/:semana?" element={<Caja />} />
           <Route path="catalogos/empleados" element={<Empleados />} />
           <Route path="catalogos/tarifas" element={<Tarifas />} />
           <Route path="*" element={<Inicio />} />

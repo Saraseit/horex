@@ -87,7 +87,7 @@ export function crearApp({ bd, secreto, produccion = false }) {
   });
 
   // Datos: todo exige sesión (sólo estas rutas; lo demás cae en el 404).
-  api.use(['/empleados', '/tipos', '/parametros', '/registros', '/semanas-cerradas'], requiereSesion);
+  api.use(['/empleados', '/tipos', '/parametros', '/registros', '/semanas-cerradas', '/caja'], requiereSesion);
   api.use(rutasDatos(bd));
 
   api.use((req, res) => res.status(404).json({ error: 'No existe esa ruta de la API.' }));
