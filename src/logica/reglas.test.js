@@ -26,8 +26,12 @@ describe('calcularTarifa', () => {
     expect(tarifa(fijo, LUNES, null)).toEqual({ tarifa: 0, regla: null });
   });
 
-  it('el domingo del eventual sale de parametros.tarifa_domingo_eventual', () => {
-    expect(tarifa(eventual, DOMINGO, 'ESPECIAL_LOCAL', { ...PARAMETROS_PRUEBA, tarifa_domingo_eventual: 75 }).tarifa).toBe(75);
+  it('la especial y la muerta especial del eventual salen de los parámetros (editables)', () => {
+    const parametros = { ...PARAMETROS_PRUEBA, tarifa_especial_eventual: 75, tarifa_muerta_especial_eventual: 37.5 };
+    expect(tarifa(eventual, LUNES, 'ESPECIAL_LOCAL', parametros).tarifa).toBe(75);
+    expect(tarifa(eventual, DOMINGO, 'ESPECIAL_FORANEA', parametros).tarifa).toBe(75);
+    expect(tarifa(eventual, LUNES, 'MUERTA_ESPECIAL', parametros).tarifa).toBe(37.5);
+    expect(tarifa(fijo, LUNES, 'ESPECIAL_LOCAL', parametros).tarifa).toBe(80);
   });
 
   it('usa la tarifa vigente del tipo (editable en Tarifas y reglas)', () => {
@@ -42,8 +46,16 @@ describe('calcularTarifa', () => {
 
 describe('notaRegla', () => {
   it('domingo del eventual', () => {
-    expect(notaRegla({ tarifa: 70, regla: 'DOMINGO_EVENTUAL', tipoClave: 'ESPECIAL_LOCAL', fecha: DOMINGO }))
-      .toBe('Regla aplicada: domingo, personal eventual → $70/hr');
+    expect(notaRegla({ tarifa: 70, regla: 'ESPECIAL_EVENTUAL', tipoClave: 'ESPECIAL_LOCAL', fecha: DOMINGO }))
+      .toBe('Regla aplicada: domingo · personal eventual → $70/hr');
+  });
+  it('especial entre semana del eventual', () => {
+    expect(notaRegla({ tarifa: 70, regla: 'ESPECIAL_EVENTUAL', tipoClave: 'ESPECIAL_LOCAL', fecha: LUNES }))
+      .toBe('Especial entre semana: solo para horas a partir de la 11 · personal eventual → $70/hr');
+  });
+  it('muerta especial del eventual', () => {
+    expect(notaRegla({ tarifa: 35, regla: 'MUERTA_ESPECIAL_EVENTUAL', tipoClave: 'MUERTA_ESPECIAL', fecha: LUNES }))
+      .toBe('Regla aplicada: muerta especial · personal eventual → $35/hr');
   });
   it('especial entre semana', () => {
     expect(notaRegla({ tarifa: 80, regla: null, tipoClave: 'ESPECIAL_LOCAL', fecha: LUNES }))

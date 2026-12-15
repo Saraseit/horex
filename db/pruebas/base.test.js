@@ -46,7 +46,7 @@ describe.skipIf(!URL_API || !URL_DUENO)('base de datos (rama desarrollo, como ho
       // Como supervisor: tarifas y parámetros en su valor base (por si alguien los cambió en desarrollo).
       await c.query(`select set_config('horex.usuario_id', $1, true);
         update tipos_hora t set tarifa = (($2::json) ->> t.clave)::numeric;
-        update parametros set valor = case clave when 'monto_desayuno' then 60 when 'monto_almuerzo' then 50 when 'monto_cena' then 70 when 'monto_cena_eventual' then 60 when 'tarifa_domingo_eventual' then 70 end;`
+        update parametros set valor = case clave when 'monto_desayuno' then 60 when 'monto_almuerzo' then 50 when 'monto_cena' then 70 when 'monto_cena_eventual' then 60 when 'tarifa_especial_eventual' then 70 when 'tarifa_muerta_especial_eventual' then 35 end;`
         .replace('$1', `'${usuario.supervisor}'`).replace('$2', `'${JSON.stringify(TARIFAS_BASE)}'`));
       await c.query("select set_config('horex.usuario_id', $1, true)", [usuarioId ?? '']);
       return await fn(c);

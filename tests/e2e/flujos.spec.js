@@ -76,7 +76,7 @@ test.describe('Registrar HE', () => {
     await expect(page.getByRole('button', { name: /Especial local/ })).toContainText('$70/hr');
     await page.locator('#num-horas').fill('4');
     await page.getByRole('button', { name: /Especial local/ }).click();
-    await expect(page.locator('.regla-note')).toHaveText('Regla aplicada: domingo, personal eventual → $70/hr');
+    await expect(page.locator('.regla-note')).toHaveText('Regla aplicada: domingo · personal eventual → $70/hr');
     await page.getByRole('button', { name: 'Guardar registro' }).click();
     await expect(page.locator('.alert.warn', { hasText: 'La semana 39 está cerrada' })).toBeVisible();
   });

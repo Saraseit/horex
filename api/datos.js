@@ -7,7 +7,8 @@ const envolver = (fn) => (req, res, next) => fn(req, res, next).catch(next);
 const FECHA = /^\d{4}-\d{2}-\d{2}$/;
 // Una jornada puede ser de hasta 24 horas seguidas (migración 0006).
 const HORAS_MAXIMAS = 24;
-const PARAMETROS = ['monto_desayuno', 'monto_almuerzo', 'monto_cena', 'monto_cena_eventual', 'tarifa_domingo_eventual'];
+const PARAMETROS = ['monto_desayuno', 'monto_almuerzo', 'monto_cena', 'monto_cena_eventual', 'tarifa_especial_eventual',
+  'tarifa_muerta_especial_eventual'];
 
 const entero = (v, nombre) => {
   const n = Number(v);

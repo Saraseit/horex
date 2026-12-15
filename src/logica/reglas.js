@@ -20,16 +20,15 @@ export function etiquetaTipo(clave, tipos) {
 }
 
 /**
- * Tarifa por hora para un empleado, fecha y tipo.
- * | Situación                         | P. Fijo | Eventual                         |
- * | Normal (local o foránea)          | tipo    | tipo                             |
- * | Especial entre semana (hora 11+)  | tipo    | tipo — POR CONFIRMAR             |
- * | Domingo, Especial                 | tipo    | parametros.tarifa_domingo_eventual |
- * | Muerta                            | tipo    | tipo                             |
- * | Muerta especial                   | tipo    | tipo — POR CONFIRMAR             |
+ * Tarifa por hora para un empleado, fecha y tipo (migración 0011, pedido del usuario del 15 dic 2026).
+ * | Situación                         | P. Fijo | Eventual                                    |
+ * | Normal (local o foránea)          | tipo    | tipo                                        |
+ * | Especial (hora 11+ o domingo)     | tipo    | parametros.tarifa_especial_eventual         |
+ * | Muerta                            | tipo    | tipo                                        |
+ * | Muerta especial                   | tipo    | parametros.tarifa_muerta_especial_eventual  |
  * Devuelve { tarifa, regla } donde regla identifica la excepción aplicada (o null).
  */
-export function calcularTarifa({ empleado, fecha, tipoClave, tipos, parametros }) {
+export function calcularTarifa({ empleado, tipoClave, tipos, parametros }) {
   if (!empleado || !empleado.genera_he || !tipoClave) return { tarifa: 0, regla: null };
   const tipo = tipos.find((t) => t.clave === tipoClave);
   if (!tipo) throw new Error(`Tipo de hora desconocido: ${tipoClave}`);
@@ -37,23 +36,23 @@ export function calcularTarifa({ empleado, fecha, tipoClave, tipos, parametros }
   const tarifaTipo = Number(tipo.tarifa);
 
   if (eventual && esEspecial(tipoClave)) {
-    if (esDomingo(fecha)) return { tarifa: Number(parametros.tarifa_domingo_eventual), regla: 'DOMINGO_EVENTUAL' };
-    return { tarifa: tarifaTipo, regla: 'ESPECIAL_EVENTUAL_POR_CONFIRMAR' };
+    return { tarifa: Number(parametros.tarifa_especial_eventual), regla: 'ESPECIAL_EVENTUAL' };
   }
   if (eventual && tipoClave === 'MUERTA_ESPECIAL') {
-    return { tarifa: tarifaTipo, regla: 'MUERTA_ESPECIAL_EVENTUAL_POR_CONFIRMAR' };
+    return { tarifa: Number(parametros.tarifa_muerta_especial_eventual), regla: 'MUERTA_ESPECIAL_EVENTUAL' };
   }
   return { tarifa: tarifaTipo, regla: null };
 }
 
 /** Nota bajo el total del formulario (.regla-note). */
 export function notaRegla({ tarifa, regla, tipoClave, fecha }) {
-  if (regla === 'DOMINGO_EVENTUAL') return `Regla aplicada: domingo, personal eventual → $${tarifa}/hr`;
-  if (esEspecial(tipoClave) && !esDomingo(fecha)) {
+  const eventual = ` · personal eventual → $${tarifa}/hr`;
+  if (esEspecial(tipoClave)) {
+    if (esDomingo(fecha)) return regla === 'ESPECIAL_EVENTUAL' ? `Regla aplicada: domingo${eventual}` : '';
     const base = 'Especial entre semana: solo para horas a partir de la 11';
-    return regla === 'ESPECIAL_EVENTUAL_POR_CONFIRMAR' ? `${base} · tarifa del eventual por confirmar` : base;
+    return regla === 'ESPECIAL_EVENTUAL' ? `${base}${eventual}` : base;
   }
-  if (regla === 'MUERTA_ESPECIAL_EVENTUAL_POR_CONFIRMAR') return 'Muerta especial del eventual: tarifa por confirmar';
+  if (regla === 'MUERTA_ESPECIAL_EVENTUAL') return `Regla aplicada: muerta especial${eventual}`;
   return '';
 }
 

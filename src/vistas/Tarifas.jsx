@@ -2,7 +2,6 @@ import { useState } from 'react';
 import Alerta from '../componentes/Alerta.jsx';
 import Cargando from '../componentes/Cargando.jsx';
 import EncabezadoVista from '../componentes/EncabezadoVista.jsx';
-import Insignia from '../componentes/Insignia.jsx';
 import PildoraTipo from '../componentes/PildoraTipo.jsx';
 import Tarjeta from '../componentes/Tarjeta.jsx';
 import { useToast } from '../componentes/useToast.js';
@@ -10,17 +9,6 @@ import { useConteos, useEmpleados, useGuardarParametros, useGuardarTarifas, useP
 import { fmtTarifa } from '../logica/formato.js';
 import { COMIDAS } from '../logica/reglas.js';
 import { useSesion } from '../sesion/contexto.js';
-
-const PENDIENTES = [
-  'La hora 11, ¿se cuenta por jornada continua o acumulada en la semana?',
-  'Si foránea y local cuestan igual, ¿qué las distingue y para qué se usa la diferencia?',
-  '¿Cuándo aplica el almuerzo y es siempre de $50?',
-  '¿El personal eventual cobra distinto los sábados o la hora 11+?',
-  '¿Quién decide que una hora es "muerta" y con qué criterio?',
-  '¿Hay registros confiables de checador con hora de entrada y salida?',
-];
-
-const porConfirmar = <Insignia variante="amber">Por confirmar</Insignia>;
 
 export default function Tarifas() {
   const { esSupervisor } = useSesion();
@@ -60,10 +48,10 @@ export default function Tarifas() {
               <thead><tr><th>Situación</th><th className="num">P. Fijo</th><th className="num">Eventual</th></tr></thead>
               <tbody>
                 <tr><td>Entre semana, horas 1–10</td><td className="num">{fmtTarifa(tarifa('NORMAL_LOCAL'))}</td><td className="num">{fmtTarifa(tarifa('NORMAL_LOCAL'))}</td></tr>
-                <tr><td>Entre semana, hora 11 en adelante</td><td className="num">{fmtTarifa(tarifa('ESPECIAL_LOCAL'))}</td><td className="num">{porConfirmar}</td></tr>
-                <tr><td>Domingo</td><td className="num">{fmtTarifa(tarifa('ESPECIAL_LOCAL'))}</td><td className="num">{fmtTarifa(parametros.tarifa_domingo_eventual)}</td></tr>
+                <tr><td>Entre semana, hora 11 en adelante</td><td className="num">{fmtTarifa(tarifa('ESPECIAL_LOCAL'))}</td><td className="num">{fmtTarifa(parametros.tarifa_especial_eventual)}</td></tr>
+                <tr><td>Domingo</td><td className="num">{fmtTarifa(tarifa('ESPECIAL_LOCAL'))}</td><td className="num">{fmtTarifa(parametros.tarifa_especial_eventual)}</td></tr>
                 <tr><td>Hora muerta (normal)</td><td className="num">{fmtTarifa(tarifa('MUERTA'))}</td><td className="num">{fmtTarifa(tarifa('MUERTA'))}</td></tr>
-                <tr><td>Hora muerta (hora 11+ o domingo)</td><td className="num">{fmtTarifa(tarifa('MUERTA_ESPECIAL'))}</td><td className="num">{porConfirmar}</td></tr>
+                <tr><td>Hora muerta (hora 11+ o domingo)</td><td className="num">{fmtTarifa(tarifa('MUERTA_ESPECIAL'))}</td><td className="num">{fmtTarifa(parametros.tarifa_muerta_especial_eventual)}</td></tr>
               </tbody>
             </table>
           </div>
@@ -75,24 +63,20 @@ export default function Tarifas() {
           editable={esSupervisor}
         />
       </div>
-      <Tarjeta titulo="Pendientes por confirmar con nómina" subtitulo="Necesarios antes de automatizar el cálculo con hora de entrada y salida">
-        <ol className="q-list">{PENDIENTES.map((p) => <li key={p}>{p}</li>)}</ol>
-      </Tarjeta>
     </section>
   );
 }
 
 const CRITERIOS = {
   desayuno: 'entrada a las 6:00 AM o antes',
-  almuerzo: 'criterio por confirmar',
   cena: 'salida a las 10:00 PM o después',
 };
 
-/** Montos de cada comida y tarifa de domingo del eventual: editables por el supervisor. */
+/** Montos de cada comida y tarifas especiales del eventual: editables por el supervisor. */
 function MontosYExcepciones({ parametros, puestosSinHE, editable }) {
   const toast = useToast();
   const guardar = useGuardarParametros();
-  const claves = [...COMIDAS.map((c) => c.parametro), 'monto_cena_eventual', 'tarifa_domingo_eventual'];
+  const claves = [...COMIDAS.map((c) => c.parametro), 'monto_cena_eventual', 'tarifa_especial_eventual', 'tarifa_muerta_especial_eventual'];
   const [valores, setValores] = useState(() => Object.fromEntries(claves.map((k) => [k, String(parametros[k] ?? '')])));
 
   function guardarCambios() {
@@ -116,7 +100,7 @@ function MontosYExcepciones({ parametros, puestosSinHE, editable }) {
   return (
     <Tarjeta
       titulo="Alimentos y excepciones"
-      subtitulo="Monto de cada comida y tarifa del eventual en domingo"
+      subtitulo="Monto de cada comida y tarifas especiales del personal eventual"
       accion={editable && (
         <button type="button" className="btn btn-brand btn-xs" onClick={guardarCambios} disabled={guardar.isPending}>Guardar cambios</button>
       )}
@@ -124,14 +108,17 @@ function MontosYExcepciones({ parametros, puestosSinHE, editable }) {
       <div className="rule-list">
         {COMIDAS.map((c) => (
           <div key={c.clave} className="rule" style={{ alignItems: 'center' }}>
-            <span>{c.etiqueta}{c.clave === 'cena' && ', personal fijo'} · {CRITERIOS[c.clave]}</span>{campo(c.parametro, `Monto ${c.etiqueta}`)}
+            <span>{c.etiqueta}{c.clave === 'cena' && ', personal fijo'}{CRITERIOS[c.clave] && ` · ${CRITERIOS[c.clave]}`}</span>{campo(c.parametro, `Monto ${c.etiqueta}`)}
           </div>
         ))}
         <div className="rule" style={{ alignItems: 'center' }}>
           <span>Cena, personal eventual · {CRITERIOS.cena}</span>{campo('monto_cena_eventual', 'Monto Cena eventual')}
         </div>
         <div className="rule" style={{ alignItems: 'center' }}>
-          <span>Domingo, personal eventual ($/hr)</span>{campo('tarifa_domingo_eventual', 'Tarifa domingo eventual')}
+          <span>Especial (hora 11+ o domingo), personal eventual ($/hr)</span>{campo('tarifa_especial_eventual', 'Tarifa especial eventual')}
+        </div>
+        <div className="rule" style={{ alignItems: 'center' }}>
+          <span>Muerta especial, personal eventual ($/hr)</span>{campo('tarifa_muerta_especial_eventual', 'Tarifa muerta especial eventual')}
         </div>
         {puestosSinHE.map((p) => <div key={p} className="rule"><span>{p}</span><b>Solo alimentos</b></div>)}
       </div>

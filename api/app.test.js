@@ -158,7 +158,7 @@ describe.skipIf(!URL_API || !CONTRASENA)('API de sesión (rama desarrollo)', () 
       expect(empleados.length).toBeGreaterThanOrEqual(25);
       expect(empleados[0]).toHaveProperty('genera_he');
       const { datos: parametros } = await json(capturista, 'GET', '/parametros');
-      expect(Object.keys(parametros).sort()).toEqual(['monto_almuerzo', 'monto_cena', 'monto_cena_eventual', 'monto_desayuno', 'tarifa_domingo_eventual']);
+      expect(Object.keys(parametros).sort()).toEqual(['monto_almuerzo', 'monto_cena', 'monto_cena_eventual', 'monto_desayuno', 'tarifa_especial_eventual', 'tarifa_muerta_especial_eventual']);
       const { datos: semanas } = await json(capturista, 'GET', '/registros/semanas');
       expect(semanas).toContainEqual({ anio: 2026, semana: 41 });
     });
