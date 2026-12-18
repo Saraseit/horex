@@ -24,6 +24,7 @@
     color-scheme: dark;
   }
 }
+:root[data-theme="light"] { color-scheme: light; }
 :root[data-theme="dark"] {
   --bg:#0c1018; --surface:#151b27; --surface-2:#1d2533; --border:#2a3446; --border-focus:#5a8dee;
   --fg:#e8edf5; --fg-2:#a3b0c4; --fg-3:#64728a;

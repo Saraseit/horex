@@ -1,5 +1,7 @@
+import { useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { iniciales } from '../logica/formato.js';
+import { TEMAS, guardarTema, leerTema } from '../logica/tema.js';
 import { useSesion } from '../sesion/contexto.js';
 
 const SECCIONES_NAVEGACION = [
@@ -36,6 +38,26 @@ const SECCIONES_NAVEGACION = [
 const ROLES = { SUPERVISOR: 'Supervisor', CAPTURISTA: 'Capturista', CONSULTA: 'Consulta' };
 const estaEn = (pathname, ruta) => pathname === ruta || pathname.startsWith(`${ruta}/`);
 
+function SelectorTema() {
+  const [tema, setTema] = useState(leerTema);
+  return (
+    <div className="role-seg tema" role="group" aria-label="Tema">
+      {TEMAS.map((t) => (
+        <button
+          key={t.valor}
+          type="button"
+          title={t.titulo}
+          className={tema === t.valor ? 'on' : undefined}
+          aria-pressed={tema === t.valor}
+          onClick={() => { guardarTema(t.valor); setTema(t.valor); }}
+        >
+          {t.texto}
+        </button>
+      ))}
+    </div>
+  );
+}
+
 export default function Sidebar() {
   const { pathname } = useLocation();
   const navegar = useNavigate();
@@ -71,6 +93,7 @@ export default function Sidebar() {
           <div className="avatar">{iniciales(usuario.nombre)}</div>
           <div><div className="user-name">{usuario.nombre}</div><div className="user-role">{ROLES[usuario.rol]}</div></div>
         </div>
+        <SelectorTema />
         <div className="role-seg uno">
           <button type="button" onClick={async () => { await cerrarSesion(); navegar('/login', { replace: true }); }}>Cerrar sesión</button>
         </div>

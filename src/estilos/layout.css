@@ -31,6 +31,8 @@
 .view{display:flex;flex-direction:column;gap:20px;max-width:1240px}
 /* Botón único (Cerrar sesión) con el estilo de .role-seg. */
 .role-seg.uno{grid-template-columns:1fr}
+/* Selector de tema (Auto / Claro / Oscuro). */
+.role-seg.tema{grid-template-columns:repeat(3,1fr)}
 
 /* ── Rejillas ── */
 .grid-2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:20px}
@@ -51,8 +53,9 @@
   .logo-sub,.nav-label,.user-chip,.role-hint{display:none}
   .nav-section{flex-direction:row;padding:0;gap:2px}
   .nav-item{width:auto;white-space:nowrap;padding:7px 10px;font-size:13px}
-  .sidebar-footer{margin:0 0 0 6px;padding:0;border:none}
-  .role-seg{width:170px}
+  .sidebar-footer{margin:0 0 0 6px;padding:0;border:none;flex-direction:row;gap:6px}
+  .role-seg{width:170px;flex-shrink:0}
+  .role-seg.uno{width:120px}
   .topbar{padding:10px 16px}
   .content{padding:16px 16px 32px}
   .grid-2{grid-template-columns:minmax(0,1fr)}
