@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import AccionesRegistros from '../componentes/AccionesRegistros.jsx';
+import ConSemanaCaptura from '../componentes/ConSemanaCaptura.jsx';
 import Cargando from '../componentes/Cargando.jsx';
 import ConfirmacionEnLinea from '../componentes/ConfirmacionEnLinea.jsx';
 import EncabezadoVista from '../componentes/EncabezadoVista.jsx';
@@ -20,7 +21,7 @@ import {
 import { porDia, porEmpleado, sumar } from '../logica/agregados.js';
 import {
   DIAS_CORTOS, claveSemana, compararSemanas, desplazarSemana, diasDeSemana, etiquetaSemana, hoy, indiceDia,
-  leerClaveSemana, parseD, rangoSemanaTexto, semanaCaptura, semanasParaElegir,
+  leerClaveSemana, parseD, rangoSemanaTexto, semanasParaElegir,
 } from '../logica/fechas.js';
 import { fechaLarga, fmtHoras, fmtMoneda, fmtTarifa, nombreCorto, redondear1, resumenComidas } from '../logica/formato.js';
 import { COMIDAS } from '../logica/reglas.js';
@@ -29,8 +30,11 @@ import { useSesion } from '../sesion/contexto.js';
 const DOMINGO = 6;
 
 export default function Semana() {
+  return <ConSemanaCaptura>{(actual) => <ElegirSemana actual={actual} />}</ConSemanaCaptura>;
+}
+
+function ElegirSemana({ actual }) {
   const params = useParams();
-  const actual = semanaCaptura();
   const seleccion = params.anio && params.semana
     ? { anio: Number(params.anio), semana: Number(params.semana) }
     : actual;
@@ -66,7 +70,11 @@ function ContenidoSemana({ seleccion, actual }) {
 
   function cerrarSemana() {
     cerrar.mutate(seleccion, {
-      onSuccess: () => toast(`Semana ${seleccion.semana} cerrada: ya no acepta capturas`),
+      onSuccess: () => {
+        // Se queda en la semana cerrada (fija en la URL): la "semana actual" ya pasa a la siguiente.
+        navegar(`/semana/${seleccion.anio}/${seleccion.semana}`, { replace: true });
+        toast(`Semana ${seleccion.semana} cerrada: lo que se capture ahora va a la semana ${desplazarSemana(seleccion, 1).semana}`);
+      },
       onError: (e) => toast(e.message),
       onSettled: () => setConfirmarCierre(false),
     });

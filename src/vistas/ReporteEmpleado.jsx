@@ -3,6 +3,7 @@ import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import AccionesRegistros from '../componentes/AccionesRegistros.jsx';
 import BarrasHorizontales from '../componentes/BarrasHorizontales.jsx';
 import BarrasVerticales from '../componentes/BarrasVerticales.jsx';
+import ConSemanaCaptura from '../componentes/ConSemanaCaptura.jsx';
 import Cargando from '../componentes/Cargando.jsx';
 import EncabezadoVista from '../componentes/EncabezadoVista.jsx';
 import FilaKpis from '../componentes/FilaKpis.jsx';
@@ -20,7 +21,7 @@ import {
   useConteos, useEliminarRegistros, useEmpleados, useRegistrosEmpleado, useTipos,
 } from '../datos/consultas.js';
 import { barrasDelRango, domingos, porTipo, sumar } from '../logica/agregados.js';
-import { desplazarSemana, fechasDeSemanas, hoy, semanaCaptura, semanasEntre } from '../logica/fechas.js';
+import { desplazarSemana, fechasDeSemanas, hoy, semanasEntre } from '../logica/fechas.js';
 import { fechaLarga, fmtHoras, fmtMoneda, fmtTarifa, resumenComidas, siNo } from '../logica/formato.js';
 import { COMIDAS, etiquetaTipo } from '../logica/reglas.js';
 import { useSesion } from '../sesion/contexto.js';
@@ -45,11 +46,14 @@ function calcularRango(rango, actual) {
 }
 
 export default function ReporteEmpleado() {
+  return <ConSemanaCaptura>{(actual) => <ContenidoReporteEmpleado actual={actual} />}</ConSemanaCaptura>;
+}
+
+function ContenidoReporteEmpleado({ actual }) {
   const { id } = useParams();
   const [busqueda, setBusqueda] = useSearchParams();
   const navegar = useNavigate();
   const rango = RANGOS.some((r) => r.valor === busqueda.get('rango')) ? busqueda.get('rango') : '4';
-  const actual = semanaCaptura();
   const { desde, hasta, semanas, descripcion } = calcularRango(rango, actual);
   const toast = useToast();
   const { esSupervisor } = useSesion();

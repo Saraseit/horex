@@ -24,10 +24,23 @@ export function hoyMerida(ahora = new Date()) {
 export const hoy = () => HOY_FIJO ?? hoyMerida();
 
 /**
- * Semana en captura: la semana pasada. En nómina se paga cada semana lo trabajado la anterior, así que en la
- * semana 42 se captura (y se paga) la 41. Es la "semana actual" de la app.
+ * Semana que se paga: la pasada. En nómina se paga cada semana lo trabajado la anterior, así que en la
+ * semana 42 se paga la 41 (es la semana por defecto de la caja).
  */
-export const semanaCaptura = (fecha = hoy()) => desplazarSemana(semanaISO(fecha), -1);
+export const semanaPago = (fecha = hoy()) => desplazarSemana(semanaISO(fecha), -1);
+
+const estaCerrada = (cerradas, { anio, semana }) => cerradas.some((c) => c.anio_iso === anio && c.semana === semana);
+
+/**
+ * Semana en captura, la "semana actual" de la app: la pasada mientras siga abierta; en cuanto se cierra,
+ * la captura sigue con la siguiente abierta. Si ya se cerró también la semana en curso (se puede cerrar un
+ * viernes o sábado), es la próxima, que se captura desde su lunes. `cerradas` viene de /semanas-cerradas.
+ */
+export function semanaCaptura(cerradas = [], fecha = hoy()) {
+  let s = semanaPago(fecha);
+  for (let i = 0; i < 3 && estaCerrada(cerradas, s); i++) s = desplazarSemana(s, 1);
+  return s;
+}
 
 /** Semana ISO (lunes a domingo), igual que ISOWEEKNUM de Excel y extract(week) de Postgres. */
 export function semanaISO(fecha) {

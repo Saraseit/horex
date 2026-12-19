@@ -2,6 +2,7 @@ import { useNavigate, useSearchParams } from 'react-router-dom';
 import BarraDividida from '../componentes/BarraDividida.jsx';
 import BarrasHorizontales from '../componentes/BarrasHorizontales.jsx';
 import BarrasVerticales from '../componentes/BarrasVerticales.jsx';
+import ConSemanaCaptura from '../componentes/ConSemanaCaptura.jsx';
 import Cargando from '../componentes/Cargando.jsx';
 import EncabezadoVista from '../componentes/EncabezadoVista.jsx';
 import FilaKpis from '../componentes/FilaKpis.jsx';
@@ -13,7 +14,7 @@ import { useEmpleados, useRegistrosRango, useSemanasConDatos, useTipos } from '.
 import { barrasDelRango, domingos, porGrupo, porTipo, sumar, top } from '../logica/agregados.js';
 import {
   anioDe, claveSemana, compararSemanas, desplazarSemana, etiquetaSemana, fechasDeSemanas, leerClaveSemana,
-  diasDeSemana, mesAnterior, mismaSemana, nombreMes, semanaCaptura, semanasDelMes, semanasEntre, semanasParaElegir,
+  diasDeSemana, mesAnterior, mismaSemana, nombreMes, semanasDelMes, semanasEntre, semanasParaElegir,
 } from '../logica/fechas.js';
 import { fechaCorta, fmtHoras, fmtMoneda, nombreCorto, plural, resumenComidas } from '../logica/formato.js';
 import { COMIDAS, etiquetaTipo } from '../logica/reglas.js';
@@ -37,10 +38,13 @@ function atajos(fechaRef, actual) {
 }
 
 export default function ReportePeriodo() {
+  return <ConSemanaCaptura>{(actual) => <ContenidoReportePeriodo actual={actual} />}</ConSemanaCaptura>;
+}
+
+function ContenidoReportePeriodo({ actual }) {
   const [busqueda, setBusqueda] = useSearchParams();
   const navegar = useNavigate();
-  // Todo se mide desde la semana en captura (la pasada); los meses, desde su jueves.
-  const actual = semanaCaptura();
+  // Todo se mide desde la semana en captura; los meses, desde su jueves.
   const rapidos = atajos(diasDeSemana(actual.anio, actual.semana)[3], actual);
   const leer = (k, defecto) => (CLAVE_VALIDA.test(busqueda.get(k) ?? '') ? menor(leerClaveSemana(busqueda.get(k)), actual) : defecto);
   let desde = leer('desde', rapidos[1].desde);

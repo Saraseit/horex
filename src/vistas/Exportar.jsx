@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
+import ConSemanaCaptura from '../componentes/ConSemanaCaptura.jsx';
 import Cargando from '../componentes/Cargando.jsx';
 import { descargarArchivo } from '../componentes/descargar.js';
 import EncabezadoVista from '../componentes/EncabezadoVista.jsx';
@@ -8,7 +9,7 @@ import { useToast } from '../componentes/useToast.js';
 import { useEmpleados, useRegistrosRango, useSemanasConDatos, useTipos } from '../datos/consultas.js';
 import { FORMATOS_EXPORTACION, aCSV, aTSV, aXLSX, datosExport, nombreArchivo, textoCelda } from '../logica/exportar.js';
 import {
-  claveSemana, compararSemanas, etiquetaSemana, fechasDeSemanas, hoy, leerClaveSemana, semanaCaptura, semanasParaElegir,
+  claveSemana, compararSemanas, etiquetaSemana, fechasDeSemanas, hoy, leerClaveSemana, semanasParaElegir,
 } from '../logica/fechas.js';
 import { fmtMoneda, plural } from '../logica/formato.js';
 import { useSesion } from '../sesion/contexto.js';
@@ -17,12 +18,15 @@ const FILAS_VISTA_PREVIA = 40;
 const CLAVE_VALIDA = /^\d{4}-\d{1,2}$/;
 
 export default function Exportar() {
+  return <ConSemanaCaptura>{(actual) => <ContenidoExportar actual={actual} />}</ConSemanaCaptura>;
+}
+
+function ContenidoExportar({ actual }) {
   const toast = useToast();
   const { usuario } = useSesion();
   const [busqueda, setBusqueda] = useSearchParams();
   const [respaldoCopia, setRespaldoCopia] = useState(null);
   const [generando, setGenerando] = useState(false);
-  const actual = semanaCaptura();
   const leer = (k) => (CLAVE_VALIDA.test(busqueda.get(k) ?? '') ? leerClaveSemana(busqueda.get(k)) : actual);
   const desde = leer('desde');
   const hasta = leer('hasta');

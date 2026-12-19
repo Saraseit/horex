@@ -1,8 +1,30 @@
 import { describe, expect, it } from 'vitest';
 import {
   desplazarSemana, diasDeSemana, esDomingo, etiquetaSemana, fechasDeSemanas, hoyMerida, indiceDia, lunesDeSemana,
-  mesAnterior, mesDeSemana, nombreMes, rangoSemanaTexto, semanaISO, semanasDelMes, semanasEntre, semanasParaElegir,
+  mesAnterior, mesDeSemana, nombreMes, rangoSemanaTexto, semanaCaptura, semanaISO, semanaPago, semanasDelMes,
+  semanasEntre, semanasParaElegir,
 } from './fechas.js';
+
+describe('semana en captura', () => {
+  const cerradas = (...semanas) => semanas.map((semana) => ({ anio_iso: 2026, semana }));
+  const sabado = '2026-12-19'; // semana 51
+
+  it('es la pasada mientras siga abierta', () => {
+    expect(semanaCaptura(cerradas(49), sabado)).toEqual({ anio: 2026, semana: 50 });
+  });
+  it('cerrada la pasada, sigue con la semana en curso', () => {
+    expect(semanaCaptura(cerradas(49, 50), sabado)).toEqual({ anio: 2026, semana: 51 });
+  });
+  it('cerrada también la en curso (viernes o sábado), pasa a la próxima', () => {
+    expect(semanaCaptura(cerradas(50, 51), sabado)).toEqual({ anio: 2026, semana: 52 });
+  });
+  it('cruza el año', () => {
+    expect(semanaCaptura(cerradas(52, 53), '2027-01-02')).toEqual({ anio: 2027, semana: 1 });
+  });
+  it('la semana que se paga sigue siendo la pasada', () => {
+    expect(semanaPago(sabado)).toEqual({ anio: 2026, semana: 50 });
+  });
+});
 
 describe('semana ISO (igual que ISOWEEKNUM de Excel)', () => {
   it.each([

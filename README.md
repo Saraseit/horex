@@ -170,6 +170,9 @@ variantes de supervisor de Semana, Empleados y Tarifas (34 en total). Se regener
 - **Se captura la semana pasada** (primera versión operativa): en la semana 42 se captura y se paga lo
   trabajado en la 41. Esa "semana en captura" es la que abre Semana actual, la del encabezado y la base de los
   reportes; en Registrar HE la fecha empieza en su lunes y no pasa de su domingo (`semanaCaptura()`).
+  Captura continua (19 dic 2026): en cuanto se cierra esa semana, la captura sigue con la siguiente abierta
+  (la en curso, hasta hoy; o la próxima si también se cerró la en curso, que se puede cerrar un viernes o
+  sábado). La caja sigue en la semana que se paga, la pasada (`semanaPago()`).
 - **Recibos para firmar, por cuenta:** se generan de los registros marcados (o de uno con su botón) y se agrupan
   por empleado, semana y cuenta. Hay tres cuentas que se pagan por separado: horas extra; desayuno y cena;
   almuerzo. Quien cobra las tres firma tres recibos. Cada recibo lista sus registros (fecha, concepto, importe),

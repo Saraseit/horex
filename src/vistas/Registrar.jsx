@@ -2,13 +2,14 @@ import { useEffect, useRef, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import Alerta from '../componentes/Alerta.jsx';
 import BuscadorEmpleado from '../componentes/BuscadorEmpleado.jsx';
+import ConSemanaCaptura from '../componentes/ConSemanaCaptura.jsx';
 import Cargando from '../componentes/Cargando.jsx';
 import Tarjeta from '../componentes/Tarjeta.jsx';
 import { useToast } from '../componentes/useToast.js';
 import {
   useCrearRegistro, useEditarRegistro, useEmpleados, useParametros, useRegistro, useRegistrosDia, useRegistrosRecientes, useTipos,
 } from '../datos/consultas.js';
-import { diasDeSemana, esDomingo, hoy, rangoSemanaTexto, semanaCaptura } from '../logica/fechas.js';
+import { diasDeSemana, esDomingo, hoy, rangoSemanaTexto } from '../logica/fechas.js';
 import { fechaCorta, fechaLarga, fmtHoras, fmtMoneda, nombreCorto, siNo } from '../logica/formato.js';
 import { calcularTarifa, claseTipo, esEspecial, montoComida, notaRegla } from '../logica/reglas.js';
 import { useSesion } from '../sesion/contexto.js';
@@ -27,10 +28,14 @@ export default function Registrar() {
   const editarId = Number(busqueda.get('editar')) || null;
   const registroQ = useRegistro(editarId);
   if (editarId && (registroQ.isPending || registroQ.error)) return <Cargando error={registroQ.error} />;
-  return <FormularioRegistro key={editarId ?? 'nuevo'} edicion={editarId ? registroQ.data : null} />;
+  return (
+    <ConSemanaCaptura>
+      {(captura) => <FormularioRegistro key={editarId ?? 'nuevo'} edicion={editarId ? registroQ.data : null} captura={captura} />}
+    </ConSemanaCaptura>
+  );
 }
 
-function FormularioRegistro({ edicion }) {
+function FormularioRegistro({ edicion, captura }) {
   const toast = useToast();
   const navegar = useNavigate();
   const empleadosQ = useEmpleados();
@@ -41,10 +46,10 @@ function FormularioRegistro({ edicion }) {
   const editar = useEditarRegistro();
   const { esSupervisor } = useSesion();
   const hoyF = hoy();
-  // Se captura la semana pasada (en la 42 se paga lo trabajado en la 41).
-  const captura = semanaCaptura();
+  // Se captura la semana pasada (en la 42 se paga lo trabajado en la 41); cerrada ésa, la siguiente abierta,
+  // nunca después de hoy.
   const diasCaptura = diasDeSemana(captura.anio, captura.semana);
-  const fechaMaxima = edicion ? hoyF : diasCaptura[6];
+  const fechaMaxima = edicion || diasCaptura[6] > hoyF ? hoyF : diasCaptura[6];
 
   const [empleadoId, setEmpleadoId] = useState(edicion?.empleado_id ?? null);
   const [horasTexto, setHorasTexto] = useState(edicion?.horas ? String(edicion.horas) : '');
@@ -175,6 +180,12 @@ function FormularioRegistro({ edicion }) {
         <Alerta tipo="info" icono="✎">
           Editando el registro del <strong>{fechaLarga(edicion.fecha)}</strong> de <strong>{edicion.nombre}</strong>.
           {' '}Las comidas conservan el monto con que se capturaron; la tarifa se recalcula sólo si cambias el tipo o la fecha.
+        </Alerta>
+      )}
+      {!edicion && diasCaptura[0] > hoyF && (
+        <Alerta tipo="info" icono="◆">
+          La semana en curso ya se cerró. La captura sigue con la semana {captura.semana}, que empieza el
+          {' '}<strong>{fechaLarga(diasCaptura[0])}</strong>; desde ese día se puede registrar.
         </Alerta>
       )}
       <div className="capture-grid">

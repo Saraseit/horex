@@ -95,8 +95,22 @@ test.describe('Semana actual', () => {
     await page.getByRole('button', { name: 'Cerrar semana' }).click();
     await page.getByRole('button', { name: 'Sí' }).click();
     await expect(page.locator('.view-head .badge')).toHaveText('Cerrada · pagada');
+    await expect(page.locator('.toast')).toHaveText('Semana 41 cerrada: lo que se capture ahora va a la semana 42');
+    await expect(page).toHaveURL(/\/semana\/2026\/41$/);
     // El supervisor puede eliminar cualquier registro, también con la semana cerrada.
     await expect(page.getByRole('button', { name: 'Eliminar', exact: true }).first()).toBeVisible();
+
+    // La captura sigue con la semana en curso (hoy = mar 13 oct, semana 42), hasta hoy.
+    await expect(page.locator('.semana-tag')).toHaveText('Semana 42 · 2026');
+    await page.getByRole('button', { name: 'Semana siguiente' }).click();
+    await expect(page.locator('.view-head .badge')).toHaveText('Abierta · en captura');
+    await page.getByRole('button', { name: /Registrar HE/ }).click();
+    await expect(page.getByText(/^Semana en captura: 42 \(12 oct/)).toBeVisible();
+    await expect(page.locator('#fecha')).toHaveValue('2026-10-12');
+    await expect(page.locator('#fecha')).toHaveAttribute('max', '2026-10-13');
+    // La caja sigue en la semana que se paga (41).
+    await page.getByRole('button', { name: /Caja/ }).click();
+    await expect(page.locator('#caja-semana')).toHaveValue('2026-41');
   });
 
   test('la capturista ve las acciones deshabilitadas', async ({ page }) => {

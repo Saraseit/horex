@@ -19,7 +19,7 @@ import {
   DENOMINACIONES, MOVIMIENTOS, VALORES, combinar, limpiar, montoDe, planificar, resumenCaja, sugerirPago, textoPiezas,
 } from '../logica/caja.js';
 import {
-  claveSemana, compararSemanas, desplazarSemana, etiquetaSemana, leerClaveSemana, rangoSemanaTexto, semanaCaptura,
+  claveSemana, compararSemanas, desplazarSemana, etiquetaSemana, leerClaveSemana, rangoSemanaTexto, semanaPago,
   semanasParaElegir,
 } from '../logica/fechas.js';
 import { fmtMoneda, normalizar, plural } from '../logica/formato.js';
@@ -40,7 +40,8 @@ const FORMULARIOS = {
 
 export default function Caja() {
   const params = useParams();
-  const actual = semanaCaptura();
+  // Se paga la semana pasada, aunque la captura ya siga con la semana en curso.
+  const actual = semanaPago();
   const seleccion = params.anio && params.semana ? { anio: Number(params.anio), semana: Number(params.semana) } : actual;
   return <ContenidoCaja key={claveSemana(seleccion)} seleccion={seleccion} actual={actual} />;
 }
