@@ -36,9 +36,17 @@ const estaCerrada = (cerradas, { anio, semana }) => cerradas.some((c) => c.anio_
  * la captura sigue con la siguiente abierta. Si ya se cerró también la semana en curso (se puede cerrar un
  * viernes o sábado), es la próxima, que se captura desde su lunes. `cerradas` viene de /semanas-cerradas.
  */
-export function semanaCaptura(cerradas = [], fecha = hoy()) {
-  let s = semanaPago(fecha);
-  for (let i = 0; i < 3 && estaCerrada(cerradas, s); i++) s = desplazarSemana(s, 1);
+export const semanaCaptura = (cerradas = [], fecha = hoy()) => primeraAbierta(cerradas, semanaPago(fecha));
+
+/**
+ * Semana de pago de un registro (igual que semana_de_pago() en la base): la de su fecha si sigue abierta; si ya
+ * se cerró, la siguiente abierta. Así lo que llega después de cerrar va al siguiente pago.
+ */
+export const semanaDePago = (fecha, cerradas = []) => primeraAbierta(cerradas, semanaISO(fecha));
+
+function primeraAbierta(cerradas, desde) {
+  let s = desde;
+  while (estaCerrada(cerradas, s)) s = desplazarSemana(s, 1);
   return s;
 }
 

@@ -131,9 +131,26 @@ describe.skipIf(!URL_API || !URL_DUENO)('base de datos (rama desarrollo, como ho
       expect([Number(fi.monto_cena), Number(fi.importe_cena)]).toEqual([70, 70]);
     }));
 
-    it('una semana cerrada no acepta registros', () => como(usuario.supervisor, async (c) => {
-      const { error } = await insertar(c, { empleado_id: empleado.fijo, fecha: '2026-09-30', tipo_clave: 'NORMAL_LOCAL', horas: 1 });
-      expect(error?.message).toMatch(/semana 40 está cerrada/);
+    it('con fecha de una semana cerrada, va al siguiente pago (primera semana abierta) y conserva su fecha', () => como(usuario.supervisor, async (c) => {
+      const { rows: [esperada] } = await c.query("select * from semana_de_pago('2026-09-30')");
+      expect(esperada.anio * 100 + esperada.semana).toBeGreaterThan(202640);
+      const { rows: [{ cerrada }] } = await c.query('select semana_cerrada($1, $2) cerrada', [esperada.anio, esperada.semana]);
+      expect(cerrada).toBe(false);
+      const { filas: [r], error } = await insertar(c, { empleado_id: empleado.fijo, fecha: '2026-09-30', tipo_clave: 'NORMAL_LOCAL', horas: 1 });
+      expect(error).toBeUndefined();
+      expect([r.anio_iso, r.semana]).toEqual([esperada.anio, esperada.semana]);
+      const { rows: [{ fecha }] } = await c.query("select to_char(fecha, 'YYYY-MM-DD') fecha from registros_horas where id = $1", [r.id]);
+      expect(fecha).toBe('2026-09-30');
+      // Con semana abierta, la de su fecha.
+      const { filas: [l] } = await insertar(c, { empleado_id: empleado.fijo, fecha: FECHAS.LUNES, tipo_clave: 'NORMAL_LOCAL', horas: 1 });
+      const { rows: [propia] } = await c.query("select extract(isoyear from $1::date)::int anio, extract(week from $1::date)::int semana", [FECHAS.LUNES]);
+      expect([l.anio_iso, l.semana]).toEqual([propia.anio, propia.semana]);
+    }));
+
+    it('la semana de pago no se puede poner a mano', () => como(usuario.supervisor, async (c) => {
+      const { error } = await intentar(c, `insert into registros_horas (empleado_id, fecha, tipo_clave, horas, anio_iso, semana)
+        values ($1, $2, 'NORMAL_LOCAL', 1, 2030, 1)`, [empleado.fijo, FECHAS.LUNES]);
+      expect(error?.message).toMatch(/permission denied/);
     }));
 
     it('rechaza fechas futuras (hora de Mérida)', () => como(usuario.capturista, async (c) => {
@@ -284,6 +301,22 @@ describe.skipIf(!URL_API || !URL_DUENO)('base de datos (rama desarrollo, como ho
       const { filas: [r] } = await nuevo(c, {});
       const { filas: [e] } = await intentar(c, 'update registros_horas set tipo_clave = null, desayuno = true where id = $1 returning *', [r.id]);
       expect([e.tipo_clave, Number(e.horas), Number(e.total)]).toEqual([null, 0, 60]);
+    }));
+
+    it('al editar la fecha, la semana de pago sólo cambia si la fecha sale de esa semana', () => como(usuario.supervisor, async (c) => {
+      // Registro atrasado: fecha de la semana 40 (cerrada), pagado en la siguiente abierta.
+      const { filas: [r] } = await insertar(c, { empleado_id: empleado.fijo, fecha: '2026-09-30', tipo_clave: 'NORMAL_LOCAL', horas: 1 });
+      const pago = [r.anio_iso, r.semana];
+      const { filas: [h] } = await intentar(c, 'update registros_horas set horas = 2 where id = $1 returning anio_iso, semana', [r.id]);
+      expect([h.anio_iso, h.semana]).toEqual(pago);
+      // Otro día de la misma semana 40 cerrada: sigue en el mismo pago (la fecha salió de la semana de pago,
+      // así que se recalcula, y vuelve a dar la primera abierta).
+      const { filas: [d] } = await intentar(c, "update registros_horas set fecha = '2026-10-01' where id = $1 returning anio_iso, semana", [r.id]);
+      expect([d.anio_iso, d.semana]).toEqual(pago);
+      // A un lunes de semana abierta: la semana de esa fecha.
+      const { filas: [l] } = await intentar(c, 'update registros_horas set fecha = $2 where id = $1 returning anio_iso, semana', [r.id, FECHAS.LUNES]);
+      const { rows: [propia] } = await c.query("select extract(isoyear from $1::date)::int anio, extract(week from $1::date)::int semana", [FECHAS.LUNES]);
+      expect([l.anio_iso, l.semana]).toEqual([propia.anio, propia.semana]);
     }));
 
     it('no cambia el empleado ni acepta fechas futuras', () => como(usuario.supervisor, async (c) => {

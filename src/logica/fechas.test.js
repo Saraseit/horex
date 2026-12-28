@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   desplazarSemana, diasDeSemana, esDomingo, etiquetaSemana, fechasDeSemanas, hoyMerida, indiceDia, lunesDeSemana,
-  mesAnterior, mesDeSemana, nombreMes, rangoSemanaTexto, semanaCaptura, semanaISO, semanaPago, semanasDelMes,
+  mesAnterior, mesDeSemana, nombreMes, rangoSemanaTexto, semanaCaptura, semanaDePago, semanaISO, semanaPago, semanasDelMes,
   semanasEntre, semanasParaElegir,
 } from './fechas.js';
 
@@ -23,6 +23,17 @@ describe('semana en captura', () => {
   });
   it('la semana que se paga sigue siendo la pasada', () => {
     expect(semanaPago(sabado)).toEqual({ anio: 2026, semana: 50 });
+  });
+});
+
+describe('semana de pago de un registro', () => {
+  const cerradas = (...semanas) => semanas.map((semana) => ({ anio_iso: 2026, semana }));
+  it('la de su fecha si está abierta', () => {
+    expect(semanaDePago('2026-12-19', cerradas(50))).toEqual({ anio: 2026, semana: 51 });
+  });
+  it('cerrada su semana (cierre en viernes), va al siguiente pago', () => {
+    expect(semanaDePago('2026-12-19', cerradas(50, 51))).toEqual({ anio: 2026, semana: 52 });
+    expect(semanaDePago('2026-12-09', cerradas(49, 50, 51))).toEqual({ anio: 2026, semana: 52 });
   });
 });
 

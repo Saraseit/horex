@@ -27,6 +27,13 @@ describe('agruparRecibos', () => {
     expect(comidas.lineas.map((l) => `${l.fecha} ${l.concepto}`)).toEqual(['2026-10-05 Desayuno', '2026-10-06 Cena']);
   });
 
+  it('un registro atrasado (de una semana ya cerrada) lo dice en su línea', () => {
+    const atrasado = he(8, '2026-09-27', 1, 80, { cena: true, importe_cena: 70 });
+    const [horas, comidas] = agruparRecibos([atrasado]);
+    expect([horas.semana, horas.lineas[0].concepto]).toEqual([41, 'Normal local · 1 h × $80.00 (atrasado, sem. 39)']);
+    expect(comidas.lineas[0].concepto).toBe('Cena (atrasado, sem. 39)');
+  });
+
   it('varios empleados: ordenados por nombre', () => {
     const recibos = agruparRecibos([...registros, otro]);
     expect(recibos.map((r) => `${r.nombre.split(' ')[0]}-${r.cuenta}`)).toEqual(['Adolfo-HE', 'Delmer-HE', 'Delmer-DC', 'Delmer-AL']);

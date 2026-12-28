@@ -2,7 +2,7 @@
 // (tarifa calculada al guardar, semanas cerradas, borrado lógico, permisos) para que las vistas ya
 // trabajen con la forma final de los datos. Se reemplaza por llamadas a la API en las fases 2–4.
 import { MOVIMIENTOS, VALORES, combinar, limpiar, montoDe, saldo } from '../logica/caja.js';
-import { compararSemanas, hoy, semanaISO } from '../logica/fechas.js';
+import { compararSemanas, hoy, semanaDePago, semanaISO } from '../logica/fechas.js';
 import { normalizar } from '../logica/formato.js';
 import { calcularTarifa, completarRegistro, etiquetaTipo, montoComida } from '../logica/reglas.js';
 import {
@@ -43,9 +43,11 @@ export const almacen = {
   tipos: () => responder([...estado.tipos].sort((a, b) => a.orden - b.orden)),
   parametros: () => responder(estado.parametros),
 
-  /** Filtros opcionales: desde/hasta (fechas), anio+semana, empleadoId. Orden: id ascendente. */
-  registros({ desde, hasta, anio, semana, empleadoId } = {}) {
+  /** Filtros opcionales: desde/hasta (fechas), semanaDesde/semanaHasta (de pago), anio+semana, empleadoId. */
+  registros({ desde, hasta, semanaDesde, semanaHasta, anio, semana, empleadoId } = {}) {
     const lista = vigentes().filter((r) => (!desde || r.fecha >= desde) && (!hasta || r.fecha <= hasta)
+      && (!semanaDesde || compararSemanas({ anio: r.anio_iso, semana: r.semana }, semanaDesde) >= 0)
+      && (!semanaHasta || compararSemanas({ anio: r.anio_iso, semana: r.semana }, semanaHasta) <= 0)
       && (!anio || (r.anio_iso === anio && r.semana === semana))
       && (!empleadoId || r.empleado_id === empleadoId));
     return responder(lista.map(conEmpleado));
@@ -76,8 +78,8 @@ export const almacen = {
     if (!empleado) return fallar('El empleado no existe.');
     if (!empleado.activo) return fallar(`${empleado.nombre} está inactivo: no se le pueden capturar registros.`);
     if (!datos.fecha || datos.fecha > hoy()) return fallar('No se pueden capturar fechas futuras.');
-    const semana = semanaISO(datos.fecha);
-    if (estaCerrada(semana)) return fallar(`La semana ${semana.semana} está cerrada: ya no acepta registros.`);
+    // Como semana_de_pago(): si la semana de la fecha ya se cerró, va al siguiente pago.
+    const pago = semanaDePago(datos.fecha, estado.semanasCerradas);
 
     // Igual que el trigger: el cliente no decide la tarifa.
     const tipoClave = empleado.genera_he ? datos.tipo_clave : null;
@@ -98,6 +100,8 @@ export const almacen = {
       id: Math.max(0, ...estado.registros.map((r) => r.id)) + 1,
       empleado_id: empleado.id,
       fecha: datos.fecha,
+      anio_iso: pago.anio,
+      semana: pago.semana,
       tipo_clave: tipoClave,
       horas,
       tarifa_aplicada: tarifa,
@@ -144,9 +148,16 @@ export const almacen = {
         ? calcularTarifa({ empleado, fecha: datos.fecha, tipoClave, tipos: estado.tipos, parametros: estado.parametros }).tarifa
         : r.tarifa_aplicada;
     }
+    // Semana de pago: se conserva salvo que la fecha nueva caiga en otra semana (como el trigger).
+    const deLaFecha = semanaISO(datos.fecha);
+    const pago = datos.fecha === r.fecha || (deLaFecha.anio === r.anio_iso && deLaFecha.semana === r.semana)
+      ? { anio: r.anio_iso, semana: r.semana }
+      : semanaDePago(datos.fecha, estado.semanasCerradas);
     const editado = completarRegistro({
       ...r,
       fecha: datos.fecha,
+      anio_iso: pago.anio,
+      semana: pago.semana,
       tipo_clave: tipoClave,
       horas,
       tarifa_aplicada: tarifa,

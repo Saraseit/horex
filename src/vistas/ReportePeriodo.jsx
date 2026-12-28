@@ -52,7 +52,7 @@ function ContenidoReportePeriodo({ actual }) {
   if (compararSemanas(desde, hasta) > 0) [desde, hasta] = [hasta, desde];
   const fechas = fechasDeSemanas(desde, hasta);
 
-  const registrosQ = useRegistrosRango(fechas.desde, fechas.hasta);
+  const registrosQ = useRegistrosRango(desde, hasta);
   const semanasQ = useSemanasConDatos();
   const empleadosQ = useEmpleados();
   const tiposQ = useTipos();

@@ -309,8 +309,25 @@ describe.skipIf(!URL_API || !CONTRASENA)('API de sesión (rama desarrollo)', () 
       const fijo = empleados.find((e) => e.activo && e.genera_he);
       const futura = await json(capturista, 'POST', '/registros', { empleado_id: fijo.id, fecha: '2099-01-05', tipo_clave: 'NORMAL_LOCAL', horas: 1 });
       expect(futura).toMatchObject({ estado: 400, datos: { error: 'No se pueden capturar fechas futuras.' } });
-      const cerrada = await json(capturista, 'POST', '/registros', { empleado_id: fijo.id, fecha: '2026-09-30', tipo_clave: 'NORMAL_LOCAL', horas: 1 });
-      expect(cerrada.datos.error).toMatch(/semana 40 está cerrada/);
+    });
+
+    it('un registro con fecha de semana cerrada va al siguiente pago; los rangos por semana de pago lo incluyen', async () => {
+      const { datos: empleados } = await json(supervisor, 'GET', '/empleados');
+      const fijo = empleados.find((e) => e.activo && e.genera_he);
+      const r = await json(capturista, 'POST', '/registros', { empleado_id: fijo.id, fecha: '2026-09-30', tipo_clave: 'NORMAL_LOCAL', horas: 1 });
+      try {
+        expect(r.estado).toBe(201);
+        expect(r.datos.fecha).toBe('2026-09-30');
+        expect(r.datos.anio_iso * 100 + r.datos.semana).toBeGreaterThan(202640);
+        const clave = `${r.datos.anio_iso}-${r.datos.semana}`;
+        const { datos: dePago } = await json(capturista, 'GET', `/registros?semana_desde=${clave}&semana_hasta=${clave}`);
+        expect(dePago.map((x) => x.id)).toContain(r.datos.id);
+        const { datos: deLa40 } = await json(capturista, 'GET', '/registros?semana_desde=2026-40&semana_hasta=2026-40');
+        expect(deLa40.map((x) => x.id)).not.toContain(r.datos.id);
+        expect((await json(capturista, 'GET', '/registros?semana_desde=2026-99')).estado).toBe(400);
+      } finally {
+        await json(supervisor, 'POST', '/registros/eliminar', { ids: [r.datos.id] });
+      }
     });
 
     it('sólo el supervisor cambia tarifas y montos de comidas', async () => {

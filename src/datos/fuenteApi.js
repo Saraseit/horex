@@ -12,8 +12,11 @@ export const fuenteApi = {
   empleados: () => pedir('GET', '/empleados'),
   tipos: () => pedir('GET', '/tipos'),
   parametros: () => pedir('GET', '/parametros'),
-  registros: ({ desde, hasta, anio, semana, empleadoId } = {}) =>
-    pedir('GET', `/registros${consulta({ desde, hasta, anio, semana, empleado: empleadoId })}`),
+  registros: ({ desde, hasta, semanaDesde, semanaHasta, anio, semana, empleadoId } = {}) => pedir('GET', `/registros${consulta({
+    desde, hasta, anio, semana, empleado: empleadoId,
+    semana_desde: semanaDesde && `${semanaDesde.anio}-${semanaDesde.semana}`,
+    semana_hasta: semanaHasta && `${semanaHasta.anio}-${semanaHasta.semana}`,
+  })}`),
   recientes: (limite) => pedir('GET', `/registros/recientes?limite=${limite}`),
   semanasConDatos: () => pedir('GET', '/registros/semanas'),
   semanasCerradas: () => pedir('GET', '/semanas-cerradas'),

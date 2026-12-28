@@ -7,9 +7,11 @@ import Cargando from '../componentes/Cargando.jsx';
 import Tarjeta from '../componentes/Tarjeta.jsx';
 import { useToast } from '../componentes/useToast.js';
 import {
-  useCrearRegistro, useEditarRegistro, useEmpleados, useParametros, useRegistro, useRegistrosDia, useRegistrosRecientes, useTipos,
+  useCrearRegistro, useEditarRegistro, useEmpleados, useParametros, useRegistro, useRegistrosDia, useRegistrosRecientes, useSemanasCerradas, useTipos,
 } from '../datos/consultas.js';
-import { diasDeSemana, esDomingo, hoy, rangoSemanaTexto } from '../logica/fechas.js';
+import {
+  diasDeSemana, esDomingo, hoy, mismaSemana, rangoSemanaTexto, semanaDePago, semanaISO,
+} from '../logica/fechas.js';
 import { fechaCorta, fechaLarga, fmtHoras, fmtMoneda, nombreCorto, siNo } from '../logica/formato.js';
 import { calcularTarifa, claseTipo, esEspecial, montoComida, notaRegla } from '../logica/reglas.js';
 import { useSesion } from '../sesion/contexto.js';
@@ -72,6 +74,7 @@ function FormularioRegistro({ edicion, captura }) {
   const buscadorRef = useRef(null);
   const horasRef = useRef(null);
   const delDiaQ = useRegistrosDia(empleadoId, fecha);
+  const cerradasQ = useSemanasCerradas();
   const empleado = empleadosQ.data?.find((e) => e.id === empleadoId) ?? null;
 
   // Al elegir empleado el foco pasa a Horas; después de guardar, de vuelta al buscador.
@@ -116,6 +119,16 @@ function FormularioRegistro({ edicion, captura }) {
   const ocupado = crear.isPending || editar.isPending;
   const valido = !!empleado && !!fecha && fecha <= fechaMaxima && !ocupado && (conHoras || soloComida);
 
+  // Fecha de una semana ya cerrada: el registro no se rechaza, va al siguiente pago (como la base).
+  const semanaFecha = fecha ? semanaISO(fecha) : null;
+  const pagoAtrasado = (() => {
+    if (!fecha || fecha > fechaMaxima) return null;
+    if (edicion && (fecha === edicion.fecha || mismaSemana(semanaFecha, { anio: edicion.anio_iso, semana: edicion.semana }))) return null;
+    const pago = semanaDePago(fecha, cerradasQ.data ?? []);
+    return mismaSemana(pago, semanaFecha) ? null : pago;
+  })();
+  const enOtroPago = (r) => (r.semana !== semanaISO(r.fecha).semana ? ` · se paga en la semana ${r.semana}` : '');
+
   const cambio = (fn) => (...args) => { setError(''); fn(...args); };
 
   function seleccionar(e) {
@@ -139,7 +152,7 @@ function FormularioRegistro({ edicion, captura }) {
     if (edicion) {
       editar.mutate({ id: edicion.id, ...datos() }, {
         onSuccess: (r) => {
-          toast(`Registro actualizado: ${nombreCorto(r.nombre)} · ${fmtMoneda(r.total)}`);
+          toast(`Registro actualizado: ${nombreCorto(r.nombre)} · ${fmtMoneda(r.total)}${enOtroPago(r)}`);
           navegar(`/semana/${r.anio_iso}/${r.semana}`);
         },
         onError: (e) => setError(e.message),
@@ -149,7 +162,7 @@ function FormularioRegistro({ edicion, captura }) {
     crear.mutate({ empleado_id: empleado.id, ...datos() }, {
       onSuccess: (r) => {
         setUltimoId(r.id);
-        toast(`Guardado: ${nombreCorto(empleado.nombre)} · ${fmtMoneda(r.total)}`);
+        toast(`Guardado: ${nombreCorto(empleado.nombre)} · ${fmtMoneda(r.total)}${enOtroPago(r)}`);
         setHorasTexto('');
         setTipo(null);
         setAlimentos(SIN_ALIMENTOS);
@@ -247,6 +260,12 @@ function FormularioRegistro({ edicion, captura }) {
                 <input id="fecha" className="input" type="date" max={fechaMaxima} value={fecha} onChange={cambio((e) => setFecha(e.target.value))} />
               </div>
             </div>
+            {pagoAtrasado && (
+              <Alerta tipo="amber">
+                La semana {semanaFecha.semana} ya está cerrada: este registro conserva su fecha y se paga con la
+                {' '}<strong>semana {pagoAtrasado.semana}</strong> ({rangoSemanaTexto(pagoAtrasado.anio, pagoAtrasado.semana)}).
+              </Alerta>
+            )}
             <div className="row-2">
               <div className="field">
                 <label className="label" htmlFor="contrato">Contrato <span className="faint etiqueta-ayuda">0 si no hay</span></label>

@@ -67,7 +67,7 @@ test.describe('Registrar HE', () => {
     await expect(page.locator('.toast')).toHaveText('Guardado: Eric de Jesus · $50');
   });
 
-  test('domingo eventual a $70 y semana cerrada rechazada', async ({ page }) => {
+  test('domingo eventual a $70; con su semana cerrada va al siguiente pago', async ({ page }) => {
     await page.goto('/registrar');
     await page.locator('#emp-search').fill('silveira');
     await page.keyboard.press('Enter');
@@ -77,8 +77,15 @@ test.describe('Registrar HE', () => {
     await page.locator('#num-horas').fill('4');
     await page.getByRole('button', { name: /Especial local/ }).click();
     await expect(page.locator('.regla-note')).toHaveText('Regla aplicada: domingo · personal eventual → $70/hr');
+    // Semanas 38–40 cerradas: el domingo 27 sep (semana 39) se paga con la primera abierta, la 41.
+    await expect(page.locator('.alert', { hasText: 'La semana 39 ya está cerrada' })).toContainText('se paga con la semana 41');
     await page.getByRole('button', { name: 'Guardar registro' }).click();
-    await expect(page.locator('.alert.warn', { hasText: 'La semana 39 está cerrada' })).toBeVisible();
+    await expect(page.locator('.toast')).toHaveText(/· \$280 · se paga en la semana 41$/);
+    // En la semana 41 aparece en su columna "Atrasadas", no en el domingo 11.
+    await page.getByRole('button', { name: /Semana actual/ }).click();
+    const fila = page.locator('tbody tr', { hasText: 'Bryan Silveira' }).first();
+    await expect(page.getByRole('columnheader', { name: /Atrasadas/ })).toBeVisible();
+    await expect(fila.locator('td').nth(1)).toHaveText('4');
   });
 });
 

@@ -84,7 +84,8 @@ export function completarRegistro(r) {
   const montos = Object.fromEntries(COMIDAS.map((c) => [`monto_${c.clave}`, Number(r[`monto_${c.clave}`] ?? 0)]));
   const importes = Object.fromEntries(COMIDAS.map((c) => [`importe_${c.clave}`, r[c.clave] ? montos[`monto_${c.clave}`] : 0]));
   const importe_alimentos = importes.importe_desayuno + importes.importe_almuerzo + importes.importe_cena;
-  const { anio, semana } = semanaISO(r.fecha);
+  // Semana de pago: la que traiga el registro; si no trae, la de su fecha.
+  const { anio, semana } = r.anio_iso ? { anio: r.anio_iso, semana: r.semana } : semanaISO(r.fecha);
   return {
     ...r,
     anio_iso: anio,

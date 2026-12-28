@@ -21,7 +21,7 @@ import {
   useConteos, useEliminarRegistros, useEmpleados, useRegistrosEmpleado, useTipos,
 } from '../datos/consultas.js';
 import { barrasDelRango, domingos, porTipo, sumar } from '../logica/agregados.js';
-import { desplazarSemana, fechasDeSemanas, hoy, semanasEntre } from '../logica/fechas.js';
+import { desplazarSemana, hoy, semanasEntre } from '../logica/fechas.js';
 import { fechaLarga, fmtHoras, fmtMoneda, fmtTarifa, resumenComidas, siNo } from '../logica/formato.js';
 import { COMIDAS, etiquetaTipo } from '../logica/reglas.js';
 import { useSesion } from '../sesion/contexto.js';
@@ -32,7 +32,7 @@ const RANGOS = [
   { valor: 'anio', etiqueta: 'Este año' },
 ];
 
-/** Semanas completas (lunes a domingo) que cubre cada opción de rango, hasta la semana actual. */
+/** Semanas (de pago) que cubre cada opción de rango, hasta la semana actual. */
 function calcularRango(rango, actual) {
   const primera = rango === 'anio'
     ? { anio: actual.anio, semana: 1 }
@@ -40,7 +40,8 @@ function calcularRango(rango, actual) {
   const semanas = semanasEntre(primera, actual);
   return {
     semanas,
-    ...fechasDeSemanas(primera, actual),
+    desde: primera,
+    hasta: actual,
     descripcion: rango === 'anio' ? `Año ${actual.anio} · semanas 1–${actual.semana}` : `Semanas ${primera.semana}–${actual.semana}`,
   };
 }

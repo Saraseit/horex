@@ -10,7 +10,7 @@
 // agruparRecibos y acomodoRecibos son puras (con pruebas); generarRecibos arma el PDF con jsPDF.
 import { format } from 'date-fns';
 import { es } from 'date-fns/locale';
-import { parseD, rangoSemanaTexto } from './fechas.js';
+import { parseD, rangoSemanaTexto, semanaISO } from './fechas.js';
 
 export const CUENTAS = [
   { clave: 'HE', titulo: 'Horas extra' },
@@ -26,17 +26,20 @@ const fechaLinea = (fecha) => format(parseD(fecha), 'EEE dd MMM', { locale: es }
 /** Líneas que cada registro aporta a cada cuenta. */
 function lineasDe(r) {
   const lineas = [];
+  // Registro atrasado (su semana ya estaba cerrada): se paga en esta semana; la línea lo dice.
+  const propia = semanaISO(r.fecha);
+  const nota = r.semana && (propia.anio !== r.anio_iso || propia.semana !== r.semana) ? ` (atrasado, sem. ${propia.semana})` : '';
   if (Number(r.horas) > 0) {
     lineas.push({
       cuenta: 'HE',
       fecha: r.fecha,
-      concepto: `${r.tipo_etiqueta} · ${Number(r.horas).toLocaleString('es-MX')} h × ${pesos.format(r.tarifa_aplicada)}`,
+      concepto: `${r.tipo_etiqueta} · ${Number(r.horas).toLocaleString('es-MX')} h × ${pesos.format(r.tarifa_aplicada)}${nota}`,
       importe: Number(r.importe_he),
     });
   }
-  if (r.desayuno) lineas.push({ cuenta: 'DC', fecha: r.fecha, concepto: 'Desayuno', importe: Number(r.importe_desayuno) });
-  if (r.cena) lineas.push({ cuenta: 'DC', fecha: r.fecha, concepto: 'Cena', importe: Number(r.importe_cena) });
-  if (r.almuerzo) lineas.push({ cuenta: 'AL', fecha: r.fecha, concepto: 'Almuerzo', importe: Number(r.importe_almuerzo) });
+  if (r.desayuno) lineas.push({ cuenta: 'DC', fecha: r.fecha, concepto: `Desayuno${nota}`, importe: Number(r.importe_desayuno) });
+  if (r.cena) lineas.push({ cuenta: 'DC', fecha: r.fecha, concepto: `Cena${nota}`, importe: Number(r.importe_cena) });
+  if (r.almuerzo) lineas.push({ cuenta: 'AL', fecha: r.fecha, concepto: `Almuerzo${nota}`, importe: Number(r.importe_almuerzo) });
   return lineas.map((l) => ({ ...l, registro: r.id }));
 }
 

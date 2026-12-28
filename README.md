@@ -173,6 +173,11 @@ variantes de supervisor de Semana, Empleados y Tarifas (34 en total). Se regener
   Captura continua (19 dic 2026): en cuanto se cierra esa semana, la captura sigue con la siguiente abierta
   (la en curso, hasta hoy; o la próxima si también se cerró la en curso, que se puede cerrar un viernes o
   sábado). La caja sigue en la semana que se paga, la pasada (`semanaPago()`).
+- **Semana de pago** (19 dic 2026, migración 0012): un registro con fecha de una semana ya cerrada no se
+  rechaza: conserva su fecha (y su tarifa de domingo) y se paga con la siguiente semana abierta
+  (`semana_de_pago()` en la base, `semanaDePago()` en la app). `anio_iso`/`semana` de cada registro son esa
+  semana de pago, y por ella agrupan Semana, reportes, exportación, recibos y caja. En Semana van en la columna
+  "Atrasadas"; en el recibo, la línea dice "(atrasado, sem. N)".
 - **Recibos para firmar, por cuenta:** se generan de los registros marcados (o de uno con su botón) y se agrupan
   por empleado, semana y cuenta. Hay tres cuentas que se pagan por separado: horas extra; desayuno y cena;
   almuerzo. Quien cobra las tres firma tres recibos. Cada recibo lista sus registros (fecha, concepto, importe),

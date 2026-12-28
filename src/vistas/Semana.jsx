@@ -20,7 +20,7 @@ import {
 } from '../datos/consultas.js';
 import { porDia, porEmpleado, sumar } from '../logica/agregados.js';
 import {
-  DIAS_CORTOS, claveSemana, compararSemanas, desplazarSemana, diasDeSemana, etiquetaSemana, hoy, indiceDia,
+  DIAS_CORTOS, claveSemana, compararSemanas, desplazarSemana, diasDeSemana, etiquetaSemana, hoy,
   leerClaveSemana, parseD, rangoSemanaTexto, semanasParaElegir,
 } from '../logica/fechas.js';
 import { fechaLarga, fmtHoras, fmtMoneda, fmtTarifa, nombreCorto, redondear1, resumenComidas } from '../logica/formato.js';
@@ -91,21 +91,36 @@ function ContenidoSemana({ seleccion, actual }) {
     });
   }
 
-  const columnasDias = DIAS_CORTOS.map((d, i) => ({
-    id: `dia-${i}`,
-    encabezado: `${d} ${parseD(dias[i]).getDate()}`,
-    claseEncabezado: i === DOMINGO ? 'ctr sun' : 'ctr',
-    claseCelda: (fila) => {
-      const delDia = fila.lista.filter((r) => indiceDia(r.fecha) === i);
-      return ['day-cell', i === DOMINGO && 'sun', !delDia.length && 'empty'].filter(Boolean).join(' ');
-    },
-    celda: (fila) => {
-      const delDia = fila.lista.filter((r) => indiceDia(r.fecha) === i);
-      const h = delDia.reduce((a, r) => a + r.horas, 0);
-      const comio = delDia.some((r) => r.importe_alimentos > 0);
-      return <>{delDia.length ? (h ? redondear1(h) : '0') : '·'}{comio && <i className="meal" />}</>;
-    },
-  }));
+  // Registros atrasados: con fecha de una semana que ya estaba cerrada, se pagan en ésta. Van en su columna,
+  // no en el día de la semana que les coincide.
+  const esAtrasado = (r) => r.fecha < dias[0];
+  const celdaHoras = (lista) => {
+    const h = lista.reduce((a, r) => a + r.horas, 0);
+    const comio = lista.some((r) => r.importe_alimentos > 0);
+    return <>{lista.length ? (h ? redondear1(h) : '0') : '·'}{comio && <i className="meal" />}</>;
+  };
+  const columnasDias = [
+    ...(regs.some(esAtrasado) ? [{
+      id: 'atrasados',
+      encabezado: 'Atrasadas',
+      claseEncabezado: 'ctr',
+      claseCelda: (fila) => (fila.lista.some(esAtrasado) ? 'day-cell' : 'day-cell empty'),
+      celda: (fila) => {
+        const lista = fila.lista.filter(esAtrasado);
+        return <span title={lista.map((r) => fechaLarga(r.fecha)).join(' · ')}>{celdaHoras(lista)}</span>;
+      },
+    }] : []),
+    ...DIAS_CORTOS.map((d, i) => ({
+      id: `dia-${i}`,
+      encabezado: `${d} ${parseD(dias[i]).getDate()}`,
+      claseEncabezado: i === DOMINGO ? 'ctr sun' : 'ctr',
+      claseCelda: (fila) => {
+        const delDia = fila.lista.filter((r) => r.fecha === dias[i]);
+        return ['day-cell', i === DOMINGO && 'sun', !delDia.length && 'empty'].filter(Boolean).join(' ');
+      },
+      celda: (fila) => celdaHoras(fila.lista.filter((r) => r.fecha === dias[i])),
+    })),
+  ];
 
   const columnasComidaTotales = COMIDAS.map((c) => ({
     id: c.clave,
@@ -231,9 +246,12 @@ function ContenidoSemana({ seleccion, actual }) {
               // Los totales siguen a los filtros de la tabla.
               const lista = visibles.flatMap((f) => f.lista);
               const t = sumar(lista);
-              const dia = porDia(lista).map((l) => l.reduce((h, r) => h + r.horas, 0));
+              const horasDe = (l) => l.reduce((h, r) => h + r.horas, 0);
+              const dia = porDia(lista.filter((r) => !esAtrasado(r))).map(horasDe);
+              const atrasadas = horasDe(lista.filter(esAtrasado));
               return <>
                 <td>{visibles.length === empleados.length ? 'Total semana' : 'Total filtrado'}</td>
+                {columnasDias[0].id === 'atrasados' && <td className="day-cell">{atrasadas ? redondear1(atrasadas) : '·'}</td>}
                 {dia.map((h, i) => <td key={i} className={i === DOMINGO ? 'day-cell sun' : 'day-cell'}>{h ? redondear1(h) : '·'}</td>)}
                 <td className="num">{fmtHoras(t.horas)}</td>
                 <td className="num">{fmtMoneda(t.he)}</td>

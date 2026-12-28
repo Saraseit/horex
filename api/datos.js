@@ -5,6 +5,7 @@ import { ErrorHttp } from './errores.js';
 
 const envolver = (fn) => (req, res, next) => fn(req, res, next).catch(next);
 const FECHA = /^\d{4}-\d{2}-\d{2}$/;
+const SEMANA = /^(\d{4})-(\d{1,2})$/;
 // Una jornada puede ser de hasta 24 horas seguidas (migración 0006).
 const HORAS_MAXIMAS = 24;
 const PARAMETROS = ['monto_desayuno', 'monto_almuerzo', 'monto_cena', 'monto_cena_eventual', 'tarifa_especial_eventual',
@@ -202,6 +203,14 @@ export function rutasDatos(bd) {
     const agregar = (sql, v) => { valores.push(v); condiciones.push(sql.replace('?', `$${valores.length}`)); };
     if (desde) { if (!FECHA.test(desde)) throw new ErrorHttp(400, 'Fecha no válida.'); agregar('fecha >= ?', desde); }
     if (hasta) { if (!FECHA.test(hasta)) throw new ErrorHttp(400, 'Fecha no válida.'); agregar('fecha <= ?', hasta); }
+    // Rango por semana de pago ('2026-50'): los reportes y la exportación cuentan cada registro donde se paga.
+    for (const [clave, op] of [['semana_desde', '>='], ['semana_hasta', '<=']]) {
+      const v = req.query[clave];
+      if (!v) continue;
+      const m = SEMANA.exec(v);
+      if (!m || Number(m[2]) < 1 || Number(m[2]) > 53) throw new ErrorHttp(400, 'Semana no válida.');
+      agregar(`anio_iso * 100 + semana ${op} ?`, Number(m[1]) * 100 + Number(m[2]));
+    }
     if (anio || semana) { agregar('anio_iso = ?', entero(anio, 'Año')); agregar('semana = ?', entero(semana, 'Semana')); }
     if (empleado) agregar('empleado_id = ?', entero(empleado, 'Empleado'));
     const where = condiciones.length ? `where ${condiciones.join(' and ')}` : '';

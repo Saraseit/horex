@@ -9,7 +9,7 @@ import { useToast } from '../componentes/useToast.js';
 import { useEmpleados, useRegistrosRango, useSemanasConDatos, useTipos } from '../datos/consultas.js';
 import { FORMATOS_EXPORTACION, aCSV, aTSV, aXLSX, datosExport, nombreArchivo, textoCelda } from '../logica/exportar.js';
 import {
-  claveSemana, compararSemanas, etiquetaSemana, fechasDeSemanas, hoy, leerClaveSemana, semanasParaElegir,
+  claveSemana, compararSemanas, etiquetaSemana, hoy, leerClaveSemana, semanasParaElegir,
 } from '../logica/fechas.js';
 import { fmtMoneda, plural } from '../logica/formato.js';
 import { useSesion } from '../sesion/contexto.js';
@@ -32,8 +32,7 @@ function ContenidoExportar({ actual }) {
   const hasta = leer('hasta');
   const formato = FORMATOS_EXPORTACION.some((f) => f.valor === busqueda.get('formato')) ? busqueda.get('formato') : 'resumen';
 
-  const fechas = fechasDeSemanas(desde, hasta);
-  const registrosQ = useRegistrosRango(fechas.desde, fechas.hasta);
+  const registrosQ = useRegistrosRango(desde, hasta);
   const semanasQ = useSemanasConDatos();
   const empleadosQ = useEmpleados();
   const tiposQ = useTipos();

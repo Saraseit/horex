@@ -25,14 +25,15 @@ export const useCaja = ({ anio, semana }) => useQuery({
   queryFn: () => almacen.caja({ anio, semana }),
 });
 
+/** Registros de un rango de semanas de pago ({ anio, semana }): cada registro cuenta donde se paga. */
 export const useRegistrosRango = (desde, hasta) => useQuery({
-  queryKey: ['registros', 'rango', desde, hasta],
-  queryFn: () => almacen.registros({ desde, hasta }),
+  queryKey: ['registros', 'rango', desde.anio, desde.semana, hasta.anio, hasta.semana],
+  queryFn: () => almacen.registros({ semanaDesde: desde, semanaHasta: hasta }),
 });
 
 export const useRegistrosEmpleado = (empleadoId, desde, hasta) => useQuery({
-  queryKey: ['registros', 'empleado', empleadoId, desde, hasta],
-  queryFn: () => almacen.registros({ empleadoId, desde, hasta }),
+  queryKey: ['registros', 'empleado', empleadoId, desde.anio, desde.semana, hasta.anio, hasta.semana],
+  queryFn: () => almacen.registros({ empleadoId, semanaDesde: desde, semanaHasta: hasta }),
   enabled: !!empleadoId,
 });
 
